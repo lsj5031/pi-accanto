@@ -21,6 +21,7 @@ import { readPdf, pdfOutput, PDF_OPTIONS, PDF_HELP } from './pdf-reader.js';
 import { openAttachments } from './attachments.js';
 import { attachmentUI } from './attachments-ui.js';
 import { backupUI, renderArchive, snapshotChat } from './backup-ui.js';
+import { clearAllData, deleteChat } from './chat-data.js';
 import { getArchive, listArchives } from './archives.js';
 import { installWorkerFetch } from './worker-fetch.js';
 
@@ -134,7 +135,18 @@ function showConversations(conversations) {
     if (meta) button.querySelector('.conversation-meta').textContent = meta;
     else button.querySelector('.conversation-meta').remove();
     button.title = meta ? `${item.title}\n${meta}` : item.title;
-    return button;
+    // Deleting takes two clicks: this button arms, then confirms.
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'conversation-delete';
+    remove.dataset.delete = item.id;
+    remove.dataset.title = item.title;
+    remove.textContent = 'Delete';
+    remove.setAttribute('aria-label', `Delete chat: ${item.title}`);
+    const row = document.createElement('div');
+    row.className = 'conversation-row';
+    row.append(button, remove);
+    return row;
   }));
   const title = ordered.find(item => item.id === conversationId)?.title || 'Conversation';
   document.title = `Pi Accanto · ${title}`;
@@ -751,7 +763,40 @@ async function start() {
       if (!busy && (settingsOnly || ownsConversation)) void reloadPanel();
     }
   });
+  let deleteTimer;
+  const disarmDelete = remove => {
+    delete clearTimeout(deleteTimer);
+    delete remove.dataset.confirm;
+    remove.textContent = 'Delete';
+    remove.setAttribute('aria-label', `Delete chat: ${remove.dataset.title}`);
+  };
   $('conversation').addEventListener('click', async (event) => {
+    const remove = event.target.closest('.conversation-delete');
+    if (remove) {
+      if (busy || portableBusy) return;
+      if (remove.dataset.confirm !== 'true') {
+        for (const armed of $('conversation').querySelectorAll('.conversation-delete[data-confirm=true]')) disarmDelete(armed);
+        remove.dataset.confirm = 'true';
+        remove.textContent = 'Confirm?';
+        remove.setAttribute('aria-label', `Confirm deleting chat: ${remove.dataset.title}`);
+        remove.title = 'Choose Confirm? to erase this chat from this device';
+        deleteTimer = setTimeout(() => disarmDelete(remove), 4000);
+        return;
+      }
+      const id = remove.dataset.delete;
+      disarmDelete(remove);
+      remove.disabled = true;
+      try {
+        await deleteChat(id);
+        if (id === conversationId) {
+          location.href = location.pathname;
+          return;
+        }
+        showConversations((await conversationRequest()).conversations);
+        $('status').textContent = 'Chat deleted · Erased from this device';
+      } catch (error) { $('status').textContent = `Could not delete chat: ${error.message}`; remove.disabled = false; }
+      return;
+    }
     const button = event.target.closest('button');
     if (busy || portableBusy || !button || button.value === conversationId) return;
     try {
@@ -1106,6 +1151,19 @@ async function start() {
   $('restore-companions').addEventListener('click', async () => {
     await chrome.storage.local.set({ companionHiddenSites: [] });
     $('restore-companions').textContent = 'Companions restored';
+  });
+  $('delete-all-data').addEventListener('click', async () => {
+    if (busy || portableBusy) { $('data-status').textContent = 'Stop active work before deleting data.'; return; }
+    if (!confirm('Delete every Pi Accanto chat, archived chat, draft and setting stored on this device? This cannot be undone.')) return;
+    $('delete-all-data').disabled = true;
+    $('data-status').textContent = 'Deleting local data…';
+    try {
+      await clearAllData();
+      location.href = location.pathname;
+    } catch (error) {
+      $('delete-all-data').disabled = false;
+      $('data-status').textContent = `Could not delete all data: ${error.message}`;
+    }
   });
   backupUI({
     embedded, currentId: () => conversationId,

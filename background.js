@@ -169,6 +169,21 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     openAgentTab(sender.tab.id, true).then(() => reply({ ok: true }), error => reply({ error: error.message }));
     return true;
   }
+  if (message.type === 'conversation-remove') {
+    updates = updates.then(async () => {
+      if (!await trustedPanel(sender)) throw new Error('This window is not an authorized Accanto panel.');
+      const { conversations = {} } = await chrome.storage.local.get('conversations');
+      delete conversations[message.id];
+      const { tabConversations = {} } = await chrome.storage.session.get('tabConversations');
+      for (const [tabId, conversationId] of Object.entries(tabConversations)) if (conversationId === message.id) delete tabConversations[tabId];
+      await chrome.storage.local.set({ conversations });
+      await chrome.storage.session.set({ tabConversations });
+      return { conversations: Object.values(conversations) };
+    });
+    updates.then(reply, error => reply({ error: error.message }));
+    updates = updates.catch(() => {});
+    return true;
+  }
   if (message.type !== 'conversation') return;
   updates = updates.then(async () => {
     if (!await trustedPanel(sender)) throw new Error('This window is not an authorized Accanto panel.');

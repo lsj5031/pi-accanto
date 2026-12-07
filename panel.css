@@ -128,7 +128,12 @@ select { appearance: none; height: auto; padding-right: 34px; background-image: 
 .history-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--line); scrollbar-width: thin; scrollbar-color: #c2d0b5 transparent; }
 #reset-help { padding: 0 6px 8px; flex-shrink: 0; }
 #conversation { min-width: 0; margin: 0; padding: 4px 0; border: 0; }
+.conversation-row { display: flex; align-items: center; gap: 4px; }
 #conversation .conversation-item { width: 100%; min-height: 36px; padding: 7px 8px; text-align: left; font-weight: 400; align-items: center; }
+.conversation-delete { flex-shrink: 0; padding: 4px 6px; font-size: 11px; border-radius: 6px; color: var(--muted); }
+.conversation-delete:hover { color: #943c29; }
+.conversation-delete[data-confirm=true] { color: #fff; background: #943c29; }
+#delete-all-data { color: #943c29; border-color: #e8c3b7; background: transparent; }
 .conversation-item .conversation-copy { flex: 1; min-width: 0; display: block; }
 .conversation-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .conversation-meta { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 1.4; color: var(--muted); }
