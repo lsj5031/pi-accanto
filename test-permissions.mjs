@@ -14,7 +14,7 @@ const deferred = () => {
 };
 async function setup(initiallyAllowed = false) {
   let allowed = initiallyAllowed;
-  const elements = { 'all-sites': { addEventListener: (_, fn) => { elements.click = fn; } }, 'access-status': {} };
+  const elements = { 'all-sites': { addEventListener: (_, fn) => { elements.click = fn; } }, 'access-status': {}, 'search-provider': { value: 'exa' } };
   const listeners = [];
   const requests = [];
   const pendingContains = [];
@@ -78,8 +78,7 @@ test('removal events preserve service reconfirmation, even when they finish late
   const { elements, requests, pendingContains, delayContains } = await setup(true);
   delayContains();
   const removal = elements.click();
-  // Storage reads and removal precede service reconfirmation.
-  for (let i = 0; i < 10 && !requests.length; i++) await Promise.resolve();
+  // Service reconfirmation is issued inside the click gesture, before removal settles.
   assert.equal(requests.length, 1);
   assert.deepEqual(requests[0].options.origins, ['https://mcp.exa.ai/*', 'https://model.example/*']);
   assert.match(elements['access-status'].textContent, /Confirm model and search service access/);

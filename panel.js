@@ -861,15 +861,17 @@ async function start() {
       ? 'Removing all-site access…'
       : 'Confirm website access in Chrome’s permission dialog.';
     try {
-      // Keep the permission request in the original click's user gesture.
+      // Both calls are issued before any await: the click's gesture is consumed
+      // by the first asynchronous hop, and remove() needs no gesture.
       if (allSitesAllowed) {
-        const { searchProvider = 'exa' } = { ...await chrome.storage.local.get('searchProvider'), ...await chrome.storage.session.get('searchProvider') };
-        const services = [...chrome.runtime.getManifest().host_permissions.filter(origin => /^https?:/.test(origin)), ...(endpoint ? [`${new URL(endpoint).origin}/*`] : []), searchOrigins[searchProvider]];
-        await chrome.permissions.remove({ origins: allSiteOrigins });
+        const services = [...chrome.runtime.getManifest().host_permissions.filter(origin => /^https?:/.test(origin)), ...(endpoint ? [`${new URL(endpoint).origin}/*`] : []), searchOrigins[$('search-provider').value] || searchOrigins.exa];
+        const removed = chrome.permissions.remove({ origins: allSiteOrigins });
         // Chrome removes covered narrow grants too, even required model/API
         // hosts. Restore service access without restoring arbitrary websites.
+        const granted = chrome.permissions.request({ origins: [...new Set(services)] });
         $('access-status').textContent = 'Confirm model and search service access in Chrome to keep them connected.';
-        if (!await chrome.permissions.request({ origins: [...new Set(services)] })) throw new Error('Website access removed. Reconnect your model and save your search provider to restore service access.');
+        await removed;
+        if (!await granted) throw new Error('Website access removed. Reconnect your model and save your search provider to restore service access.');
       } else if (!await chrome.permissions.request({ origins: allSiteOrigins })) throw new Error('All-site access declined. You can still allow individual sites.');
       accessPending = false;
       await showAccess();
@@ -917,10 +919,12 @@ async function start() {
       } else {
         if (provider === 'brave' && !$('brave-storage').checked) throw new Error('A Brave plan with storage rights is required because conversation history is saved.');
         const keyField = `${provider}Key`;
+        // Ask for host access first: the click's gesture is consumed by the
+        // credential read below.
+        const granted = chrome.permissions.request({ origins: [searchOrigins[provider]] });
         const key = $(`${provider}-key`).value.trim() || (await readCredential(keyField))[keyField];
-        if (!key) throw new Error(`Enter your ${searchNames[provider]} API key.`);
-        const origin = searchOrigins[provider];
-        if (!await chrome.permissions.request({ origins: [origin] })) throw new Error(`${searchNames[provider]} host access was declined.`);
+        if (!key) { void granted.catch(() => {}); throw new Error(`Enter your ${searchNames[provider]} API key.`); }
+        if (!await granted) throw new Error(`${searchNames[provider]} host access was declined.`);
         const remember = $('remember-search-key').checked;
         await saveCredential(keyField, { [keyField]: key, ...(provider === 'brave' ? { braveStorage: true } : {}) }, remember);
         searchCredentials[provider] = { remember };
