@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cp, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { build } from 'esbuild';
@@ -32,7 +32,7 @@ try {
   context = await chromium.launchPersistentContext(resolve(scratch, 'profile'), { ...browserOptions, args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`], viewport: { width: 420, height: 900 } });
   await context.route(/^https?:/, route => route.abort());
   const worker = await backgroundWorker(context);
-  await worker.evaluate(() => chrome.storage.local.set({ mode: 'scripted' }));
+  await worker.evaluate(() => chrome.storage.local.set({ mode: 'scripted', apiKey: 'STORAGE-KEY-CANARY' }));
   const base = `chrome-extension://${new URL(worker.url()).host}/panel.html`;
   const setup = await context.newPage();
   await setup.goto(`${base}?settings=1`);
@@ -76,6 +76,49 @@ try {
   assert.equal(remaining, 0, 'A deleted chat must leave no stored records');
   assert.ok((await page.locator('.conversation-delete').count()) === 1, 'Only the remaining chat stays listed');
   await page.screenshot({ path: resolve(artifacts, 'chat-deleted.png') });
+
+  // Export, then import the same file back.
+  const archiveCount = () => page.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.open('accanto-portable-archives', 1);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const count = db.transaction('headers', 'readonly').objectStore('headers').count();
+      count.onsuccess = () => { db.close(); resolve(count.result); };
+      count.onerror = () => reject(count.error);
+    };
+  }));
+  assert.equal(await archiveCount(), 0, 'No archives before import');
+  await page.locator('#connection > summary').click();
+  const downloaded = page.waitForEvent('download');
+  await page.locator('#export-data').click();
+  const exported = JSON.parse(await readFile(await (await downloaded).path(), 'utf8'));
+  assert.equal(exported.version, 1);
+  assert.match(exported.exportedAt, /^\d{4}-\d{2}-\d{2}T/);
+  assert.deepEqual(exported.chats.map(chat => chat.title), ['Kept chat'], 'The export must hold the remaining chat only');
+  assert.ok(exported.chats[0].messages.some(message => message.blocks.some(block => block.text?.includes('Kept question'))), 'Messages must survive export');
+  assert.equal(exported.settings.mode, 'scripted');
+  assert.doesNotMatch(JSON.stringify(exported), /KEY-CANARY|apiKey/, 'Keys must never be exported');
+
+  const importFile = buffer => ({ name: 'export.json', mimeType: 'application/json', buffer: Buffer.from(buffer) });
+  await page.locator('#import-data').setInputFiles(importFile(JSON.stringify({ version: 2, chats: [] })));
+  await page.waitForFunction(() => document.getElementById('data-status').textContent.includes('not a version 1'));
+  assert.equal(await archiveCount(), 0, 'A foreign file must not import anything');
+  await page.locator('#import-data').setInputFiles(importFile(JSON.stringify(exported)));
+  await page.locator('#import-preview').waitFor({ state: 'visible' });
+  assert.match(await page.locator('#import-summary').textContent(), /1 chat, 2 messages/);
+  await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), page.locator('#merge-data').click()]);
+  await page.waitForFunction(() => document.getElementById('status').textContent.includes('Ready'), null, { timeout: 15000 });
+  assert.equal(await archiveCount(), 1, 'Merge must add the imported chat as an archive');
+  assert.ok((await worker.evaluate(() => chrome.storage.local.get('conversations'))).conversations.keep, 'Merge must keep existing chats');
+
+  await page.locator('#connection > summary').click();
+  await page.locator('#import-data').setInputFiles(importFile(JSON.stringify(exported)));
+  await page.locator('#import-preview').waitFor({ state: 'visible' });
+  await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), page.locator('#replace-data').click()]);
+  await page.waitForFunction(() => document.getElementById('status').textContent.includes('Ready'), null, { timeout: 15000 });
+  assert.equal((await worker.evaluate(() => chrome.storage.local.get('conversations'))).conversations.keep, undefined, 'Replace must clear existing chats');
+  assert.equal(await archiveCount(), 1, 'Replace must keep the imported chat');
 
   await page.locator('#connection > summary').click();
   await page.locator('#delete-all-data').click();

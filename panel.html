@@ -74,6 +74,17 @@
         <h2>Your data</h2>
         <p>Use <strong>Delete</strong> on a chat in Your chats to erase it from this device. Deleting all data removes chats, archived chats, drafts and settings, and signs the model connection out.</p>
         <button type="button" id="delete-all-data">Delete all local data</button>
+        <h2>Export and import</h2>
+        <p>One JSON file with every chat transcript and your settings. Saved API keys are never included; attached files are included for read-only archived chats. The file is not encrypted, so protect it.</p>
+        <button type="button" id="export-data">Export all chats</button>
+        <label for="import-data">Import a chat export</label>
+        <input id="import-data" type="file" accept=".json,application/json">
+        <div id="import-preview" hidden>
+          <p id="import-summary"></p>
+          <button type="button" id="merge-data">Merge into my chats</button>
+          <button type="button" id="replace-data">Replace everything</button>
+          <button type="button" id="cancel-data">Cancel</button>
+        </div>
         <p id="data-status" role="status" aria-live="polite"></p>
       </section>
       </div>

@@ -21,7 +21,7 @@ import { readPdf, pdfOutput, PDF_OPTIONS, PDF_HELP } from './pdf-reader.js';
 import { openAttachments } from './attachments.js';
 import { attachmentUI } from './attachments-ui.js';
 import { backupUI, renderArchive, snapshotChat } from './backup-ui.js';
-import { clearAllData, deleteChat } from './chat-data.js';
+import { clearAllData, deleteChat, exportData, importData, readDataFile } from './chat-data.js';
 import { getArchive, listArchives } from './archives.js';
 import { installWorkerFetch } from './worker-fetch.js';
 
@@ -787,6 +787,7 @@ async function start() {
       disarmDelete(remove);
       remove.disabled = true;
       try {
+        if (id === conversationId) reloading = true;
         await deleteChat(id);
         if (id === conversationId) {
           location.href = location.pathname;
@@ -1152,11 +1153,79 @@ async function start() {
     await chrome.storage.local.set({ companionHiddenSites: [] });
     $('restore-companions').textContent = 'Companions restored';
   });
+  const dataStatus = message => { $('data-status').textContent = message; };
+  let pendingImport;
+  const setDataBusy = value => {
+    for (const id of ['export-data', 'import-data', 'delete-all-data', 'merge-data', 'replace-data', 'cancel-data']) $(id).disabled = value;
+  };
+  $('export-data').addEventListener('click', async () => {
+    if (busy || portableBusy) { dataStatus('Stop active work before exporting.'); return; }
+    setDataBusy(true);
+    dataStatus('Preparing export…');
+    try {
+      const current = ownsConversation && root && !settingsOnly
+        ? { id: conversationId, messages: (await snapshotChat(root, attachments, context, conversationId)).messages }
+        : undefined;
+      const data = await exportData(current);
+      const json = JSON.stringify(data);
+      const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `accanto-chats-${data.exportedAt.slice(0, 10)}.json`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      dataStatus(`Export ready: ${data.chats.length} chat${data.chats.length === 1 ? '' : 's'} and settings. Check browser downloads to confirm it was saved.`);
+    } catch (error) { dataStatus(`Could not export: ${error.message}`); }
+    finally { setDataBusy(false); }
+  });
+  $('import-data').onchange = async event => {
+    const file = event.target.files[0];
+    pendingImport = undefined;
+    $('import-preview').hidden = true;
+    if (!file) return;
+    if (busy || portableBusy) { dataStatus('Stop active work before importing.'); event.target.value = ''; return; }
+    setDataBusy(true);
+    dataStatus('Checking file…');
+    try {
+      if (file.size > 80 * 1024 * 1024) throw new Error('That file is larger than the 80 MiB import limit. Nothing was changed.');
+      pendingImport = await readDataFile(await file.text());
+      const messages = pendingImport.chats.reduce((total, chat) => total + chat.messages.length, 0);
+      $('import-summary').textContent = `Ready: ${pendingImport.chats.length} chat${pendingImport.chats.length === 1 ? '' : 's'}, ${messages} message${messages === 1 ? '' : 's'}. Merge adds them as read-only archived chats; Replace deletes every local chat and setting first.`;
+      $('import-preview').hidden = false;
+      dataStatus('Choose Merge or Replace.');
+    } catch (error) { dataStatus(error.message); }
+    finally { event.target.value = ''; setDataBusy(false); }
+  };
+  $('cancel-data').addEventListener('click', () => {
+    pendingImport = undefined;
+    $('import-preview').hidden = true;
+    dataStatus('Import cancelled.');
+  });
+  const runImport = async replace => {
+    if (!pendingImport) return;
+    if (replace && !confirm('Replace every local chat, archived chat, draft and setting with this file? This cannot be undone.')) return;
+    setDataBusy(true);
+    dataStatus('Importing…');
+    try {
+      const count = pendingImport.chats.length;
+      // Own the reload: the storage changes below would otherwise reload this
+      // panel with its old conversation id, which no longer exists.
+      reloading = true;
+      await importData(pendingImport, { replace });
+      pendingImport = undefined;
+      $('import-preview').hidden = true;
+      dataStatus(`Imported ${count} chat${count === 1 ? '' : 's'} as read-only archived chats${replace ? ' and replaced your settings' : ''}. Reloading…`);
+      location.href = location.pathname;
+    } catch (error) { dataStatus(`Could not import: ${error.message}`); setDataBusy(false); }
+  };
+  $('merge-data').addEventListener('click', () => runImport(false));
+  $('replace-data').addEventListener('click', () => runImport(true));
   $('delete-all-data').addEventListener('click', async () => {
     if (busy || portableBusy) { $('data-status').textContent = 'Stop active work before deleting data.'; return; }
     if (!confirm('Delete every Pi Accanto chat, archived chat, draft and setting stored on this device? This cannot be undone.')) return;
     $('delete-all-data').disabled = true;
     $('data-status').textContent = 'Deleting local data…';
+    reloading = true;
     try {
       await clearAllData();
       location.href = location.pathname;

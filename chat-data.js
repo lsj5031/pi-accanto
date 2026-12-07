@@ -2,9 +2,16 @@
 // These functions only touch stored data; they never contact a model or provider.
 import { IndexedDbStorage } from '@earendil-works/pi-durable/storage/indexeddb';
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
+import { importArchives, listArchives, getArchive } from './archives.js';
+import { snapshotMessages, validateBackup } from './portable.js';
+import { inspectPortableSource } from './backup-ui.js';
 
 const TRANSCRIPTS = ['pi-tab-live-v1', 'pi-tab-prototype-v1'];
 const ARCHIVES = 'accanto-portable-archives';
+// Settings worth moving between installations. Credentials are deliberately
+// excluded: a downloaded file must never carry a model or search key.
+export const DATA_VERSION = 1;
+const SETTINGS_KEYS = ['mode', 'modelConnection', 'searchProvider', 'companionHiddenSites'];
 
 const existingDatabases = async () => new Set((await indexedDB.databases()).map(database => database.name).filter(Boolean));
 
@@ -78,6 +85,55 @@ export async function clearAllData() {
   for (const name of await existingDatabases()) await clearDatabase(name);
   await chrome.storage.local.clear();
   await chrome.storage.session.clear();
+}
+
+/** Build the versioned export: every chat plus the settings that are safe to move. */
+export async function exportData(current) {
+  const { conversations = {} } = await chrome.storage.local.get('conversations');
+  const chats = [];
+  for (const meta of Object.values(conversations)) {
+    const messages = meta.id === current?.id ? current.messages : snapshotMessages(await readChatMessages(meta.id));
+    chats.push({ id: meta.id, title: meta.title || 'Conversation', updatedAt: meta.updatedAt || 0, messages });
+  }
+  for (const header of await listArchives()) {
+    const record = await getArchive(header.id);
+    if (record) chats.push({ id: record.id, title: record.title, archived: true, messages: record.messages, sources: record.sources });
+  }
+  const stored = await chrome.storage.local.get(SETTINGS_KEYS);
+  const settings = {};
+  for (const key of SETTINGS_KEYS) if (stored[key] !== undefined) settings[key] = stored[key];
+  return { version: DATA_VERSION, exportedAt: new Date().toISOString(), chats, settings };
+}
+
+/** Parse and validate an import file. Throws before anything is written. */
+export async function readDataFile(text) {
+  const fail = message => { throw new Error(`${message} Nothing was changed.`); };
+  let value;
+  try { value = JSON.parse(text); } catch { fail('That file is not valid JSON.'); }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) fail('That file is not a Pi Accanto chat export.');
+  if (value.version !== DATA_VERSION || !Array.isArray(value.chats)) fail(`That file is not a version ${DATA_VERSION} Pi Accanto chat export.`);
+  if (!value.chats.length) fail('That export contains no chats.');
+  if (value.settings !== undefined && (typeof value.settings !== 'object' || value.settings === null)) fail('That export has an invalid settings block.');
+  const conversations = value.chats.map(chat => {
+    if (!chat || typeof chat.title !== 'string' || !chat.title.trim() || chat.title.length > 200) fail('A chat in that export has no usable title.');
+    if (!Array.isArray(chat.messages)) fail('A chat in that export has no message list.');
+    if (chat.sources !== undefined && !Array.isArray(chat.sources)) fail('A chat in that export has an invalid source list.');
+    return { title: chat.title, messages: chat.messages, sources: chat.sources || [] };
+  });
+  // The portable validator owns message blocks, image decoding and size limits.
+  const backup = await validateBackup({ format: 'pi-accanto-archive', version: 1, conversations }, inspectPortableSource).catch(() => fail('That export is corrupt or unsupported.'));
+  const settings = {};
+  for (const key of SETTINGS_KEYS) if (value.settings?.[key] !== undefined) settings[key] = value.settings[key];
+  return { backup, settings, chats: backup.conversations };
+}
+
+/** Import a validated file. Chats arrive as read-only archives, so nothing is overwritten silently. */
+export async function importData({ backup, settings }, { replace = false } = {}) {
+  if (replace) await clearAllData();
+  await importArchives(backup);
+  const allowed = {};
+  for (const key of SETTINGS_KEYS) if (settings[key] !== undefined) allowed[key] = settings[key];
+  if (Object.keys(allowed).length) await chrome.storage.local.set(allowed);
 }
 
 /** Read a conversation's stored messages without an open panel harness. */

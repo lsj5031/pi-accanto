@@ -31,6 +31,7 @@
     "test:fixtures": "npm test && npm run test:conversations && npm run test:pdf && npm run test:research && npm run test:companion && npm run test:attachments && npm run test:portable",
     "release:prepare": "node release.mjs",
     "test:portable": "node --test test-portable.mjs && node test-backup-ui.mjs",
+    "test:chat-data": "node test-chat-data.mjs",
     "test:release": "node --test test-release.mjs"
   },
   "dependencies": {
