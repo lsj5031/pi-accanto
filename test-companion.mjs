@@ -547,7 +547,7 @@ try {
   assert.notEqual(idA, new URL(b.url()).searchParams.get('conversation'));
   await page.bringToFront();
   await a.locator('#history-menu > summary').click();
-  assert.equal(await a.locator('#conversation button').count(), 2);
+  assert.equal(await a.locator('#conversation .conversation-item').count(), 2);
   assert.equal(await a.locator('#conversation button[aria-current=true]').count(), 1);
   await page.screenshot({ path: resolve(artifacts, 'history.png') });
   const savedCatalog = await worker.evaluate(async () => (await chrome.storage.local.get('conversations')).conversations);
@@ -559,13 +559,13 @@ try {
     }
     await chrome.storage.local.set({ conversations });
   });
-  await a.waitForFunction(() => document.querySelectorAll('#conversation button').length === 26);
+  await a.waitForFunction(() => document.querySelectorAll('#conversation .conversation-item').length === 26);
   await page.screenshot({ path: resolve(artifacts, 'history-many.png') });
   assert.ok((await a.locator('#conversation-bar').boundingBox()).height <= 288, 'A long history must stay compact instead of covering the companion');
   await page.locator('[data-accanto-companion]').screenshot({ path: resolve(artifacts, 'history-many-detail.png') });
   const footerBeforeScroll = await a.locator('#open-conversation').boundingBox();
-  await a.locator('#conversation button').last().scrollIntoViewIfNeeded();
-  const lastChat = await a.locator('#conversation button').last().boundingBox();
+  await a.locator('#conversation .conversation-item').last().scrollIntoViewIfNeeded();
+  const lastChat = await a.locator('#conversation .conversation-row').last().boundingBox();
   const footerAfterScroll = await a.locator('#open-conversation').boundingBox();
   assert.ok(lastChat.y + lastChat.height <= footerAfterScroll.y, 'The last chat must scroll above the footer');
   assert.equal(footerAfterScroll.y, footerBeforeScroll.y, 'Scrolling chats must not move the footer');
@@ -575,17 +575,17 @@ try {
   }), true, 'No chat row may cover the footer action');
   await page.screenshot({ path: resolve(artifacts, 'history-many-scrolled.png') });
   await page.setViewportSize({ width: 320, height: 640 });
-  await a.locator('#conversation button').last().scrollIntoViewIfNeeded();
+  await a.locator('#conversation .conversation-item').last().scrollIntoViewIfNeeded();
   assert.equal(await a.evaluate(() => {
     const menu = document.getElementById('conversation-bar').getBoundingClientRect();
     const footer = document.getElementById('open-conversation').getBoundingClientRect();
-    const last = document.querySelector('#conversation button:last-child').getBoundingClientRect();
+    const last = document.querySelector('#conversation .conversation-row:last-child').getBoundingClientRect();
     return menu.left >= 0 && menu.right <= innerWidth && menu.bottom <= innerHeight && last.bottom <= footer.top;
   }), true, 'A long history must scroll above its footer at 320px');
   await page.screenshot({ path: resolve(artifacts, 'history-many-narrow.png') });
   await page.setViewportSize({ width: 1280, height: 840 });
   await worker.evaluate(conversations => chrome.storage.local.set({ conversations }), savedCatalog);
-  await a.waitForFunction(() => document.querySelectorAll('#conversation button').length === 2);
+  await a.waitForFunction(() => document.querySelectorAll('#conversation .conversation-item').length === 2);
   await a.locator('#conversation button[aria-current=true]').press('Escape');
   assert.equal(await a.locator('#history-menu').evaluate(element => element.open), false);
   await browser.route('https://mcp.exa.ai/**', async route => {
