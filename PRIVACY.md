@@ -107,10 +107,23 @@ or reloading the page destroys that runtime; use **Open in a tab** for longer wo
 - Use **Forget key** for the selected optional search provider, or restart the
   browser to end session credentials. Rotate/revoke a compromised key at its
   provider; clearing a browser copy does not revoke it remotely.
-- To remove all extension-local conversations and settings, close its panels and
-  agent tabs and uninstall Pi Accanto. Reinstalling starts a fresh installation.
-  This does not erase browser/OS backups, screenshots, exported files, clipboard
-  history or copies already received by a model/search provider.
+- **Delete** on a chat in **Your chats** erases that conversation's stored
+  messages, attached originals and archived copy from this device. Deleting the
+  chat you are reading closes it and starts a fresh one.
+- **Delete all local data** in Settings erases every conversation, archived chat,
+  draft and stored setting, including remembered model/search keys, without
+  uninstalling anything. Uninstalling Pi Accanto still removes all of it, and
+  reinstalling starts a fresh installation.
+- **Export all chats** downloads one unencrypted JSON file containing every
+  transcript and your settings. API keys are never included; attached originals
+  are included for read-only archived chats. Protect the file as you would the
+  chats themselves, and delete it when you no longer need it.
+- **Import** accepts a file of that shape, shows what it contains before writing,
+  and adds it as read-only archived chats, either alongside existing chats or
+  after clearing them. A file that fails validation changes nothing.
+- These controls do not erase browser/OS backups, screenshots, downloaded
+  exports, clipboard history or copies already received by a model/search
+  provider.
 
 ## Contributor diagnostics
 
