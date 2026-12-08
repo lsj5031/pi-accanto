@@ -13,6 +13,11 @@ const worker = await build({
   entryPoints: ['codemode-worker.js'], bundle: true, format: 'esm', platform: 'browser',
   outfile: 'dist/codemode-worker.js', metafile: true,
 });
+// Injected into the attached page so Defuddle can extract the live DOM.
+const pageExtract = await build({
+  entryPoints: ['page-extract.js'], bundle: true, format: 'iife', platform: 'browser',
+  outfile: 'dist/page-extract.js', minify: true, legalComments: 'none', metafile: true,
+});
 await copyFile('node_modules/quickjs-wasi/quickjs.wasm', 'dist/quickjs.wasm');
 await copyFile('node_modules/quickjs-wasi/LICENSE', 'dist/QUICKJS-WASI-LICENSE');
 await copyFile('node_modules/basecoat-css/dist/basecoat.cdn.min.css', 'dist/basecoat.css');
@@ -38,12 +43,11 @@ for (const directory of ['cmaps', 'standard_fonts']) {
   await cp(`node_modules/pdfjs-dist/${directory}`, `dist/${directory}`, { recursive: true });
 }
 await copyFile('node_modules/pdfjs-dist/LICENSE', 'dist/PDFJS-LICENSE');
-await writeFile('dist/bundle-meta.json', JSON.stringify({
-  inputs: { ...result.metafile.inputs, ...worker.metafile.inputs },
-  outputs: { ...result.metafile.outputs, ...worker.metafile.outputs },
-}, null, 2));
+const allInputs = { ...result.metafile.inputs, ...worker.metafile.inputs, ...pageExtract.metafile.inputs };
+const allOutputs = { ...result.metafile.outputs, ...worker.metafile.outputs, ...pageExtract.metafile.outputs };
+await writeFile('dist/bundle-meta.json', JSON.stringify({ inputs: allInputs, outputs: allOutputs }, null, 2));
 await rm('dist/third-party', { recursive: true, force: true });
-const packages = new Set(Object.keys({ ...result.metafile.inputs, ...worker.metafile.inputs })
+const packages = new Set(Object.keys(allInputs)
   .map(input => input.match(/^(.*node_modules\/(?:@[^/]+\/)?[^/]+)(?:\/|$)/)?.[1]).filter(Boolean));
 packages.add('node_modules/basecoat-css');
 packages.add('node_modules/tailwindcss');
