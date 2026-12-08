@@ -919,12 +919,13 @@ async function start() {
       } else {
         if (provider === 'brave' && !$('brave-storage').checked) throw new Error('A Brave plan with storage rights is required because conversation history is saved.');
         const keyField = `${provider}Key`;
-        // Ask for host access first: the click's gesture is consumed by the
-        // credential read below.
-        const granted = chrome.permissions.request({ origins: [searchOrigins[provider]] });
-        const key = $(`${provider}-key`).value.trim() || (await readCredential(keyField))[keyField];
-        if (!key) { void granted.catch(() => {}); throw new Error(`Enter your ${searchNames[provider]} API key.`); }
-        if (!await granted) throw new Error(`${searchNames[provider]} host access was declined.`);
+        // A typed key asks for host access first, inside the click's gesture.
+        // A remembered key is read first, so a missing key never shows a prompt.
+        const typedKey = $(`${provider}-key`).value.trim();
+        const granted = typedKey ? chrome.permissions.request({ origins: [searchOrigins[provider]] }) : undefined;
+        const key = typedKey || (await readCredential(keyField))[keyField];
+        if (!key) throw new Error(`Enter your ${searchNames[provider]} API key.`);
+        if (!await (granted ?? chrome.permissions.request({ origins: [searchOrigins[provider]] }))) throw new Error(`${searchNames[provider]} host access was declined.`);
         const remember = $('remember-search-key').checked;
         await saveCredential(keyField, { [keyField]: key, ...(provider === 'brave' ? { braveStorage: true } : {}) }, remember);
         searchCredentials[provider] = { remember };
@@ -1194,7 +1195,7 @@ async function start() {
       if (file.size > 80 * 1024 * 1024) throw new Error('That file is larger than the 80 MiB import limit. Nothing was changed.');
       pendingImport = await readDataFile(await file.text());
       const messages = pendingImport.chats.reduce((total, chat) => total + chat.messages.length, 0);
-      $('import-summary').textContent = `Ready: ${pendingImport.chats.length} chat${pendingImport.chats.length === 1 ? '' : 's'}, ${messages} message${messages === 1 ? '' : 's'}. Merge adds them as read-only archived chats; Replace deletes every local chat and setting first.`;
+      $('import-summary').textContent = `Ready: ${pendingImport.chats.length} chat${pendingImport.chats.length === 1 ? '' : 's'}, ${messages} message${messages === 1 ? '' : 's'}. Merge adds them as read-only archived chats and keeps your current settings. Replace deletes every local chat and setting, then applies the file's settings.`;
       $('import-preview').hidden = false;
       dataStatus('Choose Merge or Replace.');
     } catch (error) { dataStatus(error.message); }

@@ -76,6 +76,7 @@ export async function deleteChat(id) {
     return;
   }
   await clearChatStorage(id);
+  await chrome.storage.session.remove(`composerDraft:${id}`);
   const result = await chrome.runtime.sendMessage({ type: 'conversation-remove', id });
   if (result?.error) throw new Error(result.error);
 }
@@ -131,6 +132,8 @@ export async function readDataFile(text) {
 export async function importData({ backup, settings }, { replace = false } = {}) {
   if (replace) await clearAllData();
   await importArchives(backup);
+  // A merge keeps this installation's settings; only a replace adopts the file's.
+  if (!replace) return;
   const allowed = {};
   for (const key of SETTINGS_KEYS) if (settings[key] !== undefined) allowed[key] = settings[key];
   if (Object.keys(allowed).length) await chrome.storage.local.set(allowed);
