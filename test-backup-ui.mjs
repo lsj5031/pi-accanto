@@ -146,7 +146,7 @@ try {
   const cancelBox = await settings.locator('#cancel-import').boundingBox();
   assert.ok(summaryBox.y + summaryBox.height <= importBox.y, 'Confirmation summary must precede the action');
   assert.ok(cancelBox.x - importBox.x - importBox.width >= 7, 'Confirmation buttons need a visible gap');
-  assert.match(await settings.locator('.portable-section').textContent(), /not a full-profile rollback/);
+  assert.match(await settings.getByRole('region', { name: 'About and backups' }).textContent(), /not a full-profile rollback/);
   await settings.screenshot({ path: resolve(artifacts, 'settings-confirm.png') });
   await settings.evaluate(() => {
     const add = IDBObjectStore.prototype.add;

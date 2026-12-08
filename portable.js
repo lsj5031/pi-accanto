@@ -29,8 +29,8 @@ export function snapshotMessages(entries) {
 export function transcript(messages) {
   return messages.map(m => `${m.role}\n${m.blocks.map(b => b.type === 'text' ? b.text : `[Image: ${b.mime}]`).join('\n')}`).join('\n\n');
 }
-export async function validateBackup(value, inspect) {
-  if (!value || value.format !== 'pi-accanto-archive' || value.version !== 1 || !Array.isArray(value.conversations) || !value.conversations.length || value.conversations.length > 20) fail();
+export async function validateBackup(value, inspect, maxChats = 20) {
+  if (!value || value.format !== 'pi-accanto-archive' || value.version !== 1 || !Array.isArray(value.conversations) || !value.conversations.length || value.conversations.length > maxChats) fail();
   let total = 0, messageCount = 0;
   const conversations = [];
   for (const c of value.conversations) {

@@ -21,6 +21,7 @@ import { readPdf, pdfOutput, PDF_OPTIONS, PDF_HELP } from './pdf-reader.js';
 import { openAttachments } from './attachments.js';
 import { attachmentUI } from './attachments-ui.js';
 import { backupUI, renderArchive, snapshotChat } from './backup-ui.js';
+import { clearAllData, deleteChat, exportData, importData, readDataFile } from './chat-data.js';
 import { getArchive, listArchives } from './archives.js';
 import { installWorkerFetch } from './worker-fetch.js';
 
@@ -134,7 +135,18 @@ function showConversations(conversations) {
     if (meta) button.querySelector('.conversation-meta').textContent = meta;
     else button.querySelector('.conversation-meta').remove();
     button.title = meta ? `${item.title}\n${meta}` : item.title;
-    return button;
+    // Deleting takes two clicks: this button arms, then confirms.
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'conversation-delete';
+    remove.dataset.delete = item.id;
+    remove.dataset.title = item.title;
+    remove.textContent = 'Delete';
+    remove.setAttribute('aria-label', `Delete chat: ${item.title}`);
+    const row = document.createElement('div');
+    row.className = 'conversation-row';
+    row.append(button, remove);
+    return row;
   }));
   const title = ordered.find(item => item.id === conversationId)?.title || 'Conversation';
   document.title = `Pi Accanto · ${title}`;
@@ -702,10 +714,10 @@ async function start() {
   };
   new MutationObserver(statusChanged).observe($('status'), { childList: true });
   const requestedTab = parameters.get('tab');
-  const conversation = await conversationRequest({
+  const conversation = await navigator.locks.request('accanto-portable-operation', { mode: 'shared' }, () => conversationRequest({
     tabId: requestedTab !== null ? Number(requestedTab) : undefined,
     id: parameters.get('conversation') || undefined,
-  });
+  }));
   conversationId = conversation.id;
   conversationTabId = conversation.tabId;
   browserSession = conversation.browserSession;
@@ -751,7 +763,62 @@ async function start() {
       if (!busy && (settingsOnly || ownsConversation)) void reloadPanel();
     }
   });
+  // New owners also check the catalog under this lock before enabling writes.
+  const editChatData = async (run, targetId) => {
+    if (busy || portableBusy || attachments?.working()) throw new Error('Stop active work before changing chat data.');
+    portableBusy = true;
+    document.body.inert = true;
+    try {
+      await draftWrites;
+      return await navigator.locks.request('accanto-portable-operation', { ifAvailable: true }, async lock => {
+        if (!lock) throw new Error('Another chat operation is running. Try again when it finishes.');
+        const { held } = await navigator.locks.query();
+        const ownedHere = ownsConversation && `pi-accanto-owner-${conversationId}`;
+        if (held.some(({ name }) => name !== ownedHere && (targetId ? name === `pi-accanto-owner-${targetId}` : name.startsWith('pi-accanto-owner-')))) {
+          throw new Error('Close the other open chat panel before changing its data.');
+        }
+        return run();
+      });
+    } finally {
+      document.body.inert = false;
+      portableBusy = false;
+    }
+  };
+  let deleteTimer;
+  const disarmDelete = remove => {
+    clearTimeout(deleteTimer);
+    delete remove.dataset.confirm;
+    remove.textContent = 'Delete';
+    remove.setAttribute('aria-label', `Delete chat: ${remove.dataset.title}`);
+  };
   $('conversation').addEventListener('click', async (event) => {
+    const remove = event.target.closest('.conversation-delete');
+    if (remove) {
+      if (busy || portableBusy) return;
+      if (remove.dataset.confirm !== 'true') {
+        for (const armed of $('conversation').querySelectorAll('.conversation-delete[data-confirm=true]')) disarmDelete(armed);
+        remove.dataset.confirm = 'true';
+        remove.textContent = 'Confirm?';
+        remove.setAttribute('aria-label', `Confirm deleting chat: ${remove.dataset.title}`);
+        remove.title = 'Choose Confirm? to erase this chat from this device';
+        deleteTimer = setTimeout(() => disarmDelete(remove), 4000);
+        return;
+      }
+      const id = remove.dataset.delete;
+      disarmDelete(remove);
+      remove.disabled = true;
+      try {
+        if (id === conversationId) reloading = true;
+        await editChatData(() => deleteChat(id), id);
+        if (id === conversationId) {
+          location.href = location.pathname;
+          return;
+        }
+        showConversations((await conversationRequest()).conversations);
+        $('status').textContent = 'Chat deleted · Erased from this device';
+      } catch (error) { reloading = false; $('status').textContent = `Could not delete chat: ${error.message}`; remove.disabled = false; }
+      return;
+    }
     const button = event.target.closest('button');
     if (busy || portableBusy || !button || button.value === conversationId) return;
     try {
@@ -795,6 +862,14 @@ async function start() {
   $('custom-image-input').checked = Boolean(modelConnection?.imageInput);
   $('remember-model-key').checked = credential.remember;
   $('forget-model-key').hidden = !credential.apiKey;
+  const providerLocal = await chrome.storage.local.get('searchProvider');
+  const providerSession = await chrome.storage.session.get('searchProvider');
+  const savedProvider = () => providerSession.searchProvider ?? providerLocal.searchProvider ?? 'exa';
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (changes.searchProvider && ['local', 'session'].includes(area)) {
+      (area === 'session' ? providerSession : providerLocal).searchProvider = changes.searchProvider.newValue;
+    }
+  });
   let allSitesAllowed = false;
   let accessPending = false;
   const showAccess = async (updateStatus = !accessPending) => {
@@ -815,15 +890,17 @@ async function start() {
       ? 'Removing all-site access…'
       : 'Confirm website access in Chrome’s permission dialog.';
     try {
-      // Keep the permission request in the original click's user gesture.
+      // Both calls are issued before any await: the click's gesture is consumed
+      // by the first asynchronous hop, and remove() needs no gesture.
       if (allSitesAllowed) {
-        const { searchProvider = 'exa' } = { ...await chrome.storage.local.get('searchProvider'), ...await chrome.storage.session.get('searchProvider') };
-        const services = [...chrome.runtime.getManifest().host_permissions.filter(origin => /^https?:/.test(origin)), ...(endpoint ? [`${new URL(endpoint).origin}/*`] : []), searchOrigins[searchProvider]];
-        await chrome.permissions.remove({ origins: allSiteOrigins });
+        const services = [...chrome.runtime.getManifest().host_permissions.filter(origin => /^https?:/.test(origin)), ...(endpoint ? [`${new URL(endpoint).origin}/*`] : []), searchOrigins[savedProvider()] || searchOrigins.exa];
+        const removed = chrome.permissions.remove({ origins: allSiteOrigins });
         // Chrome removes covered narrow grants too, even required model/API
         // hosts. Restore service access without restoring arbitrary websites.
+        const granted = chrome.permissions.request({ origins: [...new Set(services)] });
         $('access-status').textContent = 'Confirm model and search service access in Chrome to keep them connected.';
-        if (!await chrome.permissions.request({ origins: [...new Set(services)] })) throw new Error('Website access removed. Reconnect your model and save your search provider to restore service access.');
+        await removed;
+        if (!await granted) throw new Error('Website access removed. Reconnect your model and save your search provider to restore service access.');
       } else if (!await chrome.permissions.request({ origins: allSiteOrigins })) throw new Error('All-site access declined. You can still allow individual sites.');
       accessPending = false;
       await showAccess();
@@ -834,10 +911,9 @@ async function start() {
   const accessChanged = () => { void showAccess(); void showAttachment(); };
   chrome.permissions.onAdded.addListener(accessChanged);
   chrome.permissions.onRemoved.addListener(accessChanged);
-  const searchConfig = { ...await chrome.storage.local.get('searchProvider'), ...await chrome.storage.session.get('searchProvider') };
   const searchCredentials = { tinyfish: await readCredential('tinyfishKey'), brave: await readCredential('braveKey') };
   const searchNames = { exa: 'Exa', tinyfish: 'TinyFish', brave: 'Brave' };
-  $('search-provider').value = searchNames[searchConfig.searchProvider] ? searchConfig.searchProvider : 'exa';
+  $('search-provider').value = Object.hasOwn(searchNames, savedProvider()) ? savedProvider() : 'exa';
   $('search-state').textContent = `· ${searchNames[$('search-provider').value]}`;
   $('brave-storage').checked = Boolean(searchCredentials.brave.braveStorage);
   const showProviderSettings = () => {
@@ -871,10 +947,13 @@ async function start() {
       } else {
         if (provider === 'brave' && !$('brave-storage').checked) throw new Error('A Brave plan with storage rights is required because conversation history is saved.');
         const keyField = `${provider}Key`;
-        const key = $(`${provider}-key`).value.trim() || (await readCredential(keyField))[keyField];
+        // A typed key asks for host access first, inside the click's gesture.
+        // A remembered key is read first, so a missing key never shows a prompt.
+        const typedKey = $(`${provider}-key`).value.trim();
+        const granted = typedKey ? chrome.permissions.request({ origins: [searchOrigins[provider]] }) : undefined;
+        const key = typedKey || (await readCredential(keyField))[keyField];
         if (!key) throw new Error(`Enter your ${searchNames[provider]} API key.`);
-        const origin = searchOrigins[provider];
-        if (!await chrome.permissions.request({ origins: [origin] })) throw new Error(`${searchNames[provider]} host access was declined.`);
+        if (!await (granted ?? chrome.permissions.request({ origins: [searchOrigins[provider]] }))) throw new Error(`${searchNames[provider]} host access was declined.`);
         const remember = $('remember-search-key').checked;
         await saveCredential(keyField, { [keyField]: key, ...(provider === 'brave' ? { braveStorage: true } : {}) }, remember);
         searchCredentials[provider] = { remember };
@@ -1107,6 +1186,85 @@ async function start() {
     await chrome.storage.local.set({ companionHiddenSites: [] });
     $('restore-companions').textContent = 'Companions restored';
   });
+  const dataStatus = message => { $('data-status').textContent = message; };
+  let pendingImport;
+  const setDataBusy = value => {
+    for (const id of ['export-data', 'import-data', 'delete-all-data', 'merge-data', 'replace-data', 'cancel-data']) $(id).disabled = value;
+  };
+  $('export-data').addEventListener('click', async () => {
+    if (busy || portableBusy) { dataStatus('Stop active work before exporting.'); return; }
+    setDataBusy(true);
+    dataStatus('Preparing export…');
+    try {
+      const { file, count, exportedAt } = await navigator.locks.request('accanto-portable-operation', () => exportData({ modelApis, searchOrigins }));
+      const url = URL.createObjectURL(file);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `accanto-chats-${exportedAt.slice(0, 10)}.json`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      dataStatus(`Export ready: ${count} chat${count === 1 ? '' : 's'} and settings. Check browser downloads to confirm it was saved.`);
+    } catch (error) { dataStatus(`Could not export: ${error.message}`); }
+    finally { setDataBusy(false); }
+  });
+  $('import-data').onchange = async event => {
+    const file = event.target.files[0];
+    pendingImport = undefined;
+    $('import-preview').hidden = true;
+    if (!file) return;
+    if (busy || portableBusy) { dataStatus('Stop active work before importing.'); event.target.value = ''; return; }
+    setDataBusy(true);
+    dataStatus('Checking file…');
+    try {
+      if (file.size > 80 * 1024 * 1024) throw new Error('That file is larger than the 80 MiB import limit. Nothing was changed.');
+      pendingImport = await readDataFile(await file.text(), { modelApis, searchOrigins });
+      const messages = pendingImport.chats.reduce((total, chat) => total + chat.messages.length, 0);
+      $('import-summary').textContent = `Ready: ${pendingImport.chats.length} chat${pendingImport.chats.length === 1 ? '' : 's'}, ${messages} message${messages === 1 ? '' : 's'}. Merge adds them as read-only archived chats and keeps your current settings. Replace deletes every local chat and setting, then applies the file's settings.`;
+      $('import-preview').hidden = false;
+      dataStatus('Choose Merge or Replace.');
+    } catch (error) { dataStatus(error.message); }
+    finally { event.target.value = ''; setDataBusy(false); }
+  };
+  $('cancel-data').addEventListener('click', () => {
+    pendingImport = undefined;
+    $('import-preview').hidden = true;
+    dataStatus('Import cancelled.');
+  });
+  const runImport = async replace => {
+    if (!pendingImport) return;
+    if (replace && !confirm('Replace every local chat, archived chat, draft and setting with this file? This cannot be undone.')) return;
+    setDataBusy(true);
+    dataStatus('Importing…');
+    try {
+      const count = pendingImport.chats.length;
+      // Own the reload: the storage changes below would otherwise reload this
+      // panel with its old conversation id, which no longer exists.
+      reloading = true;
+      if (replace) await editChatData(() => importData(pendingImport, { replace }));
+      else await navigator.locks.request('accanto-portable-operation', () => importData(pendingImport));
+      pendingImport = undefined;
+      $('import-preview').hidden = true;
+      dataStatus(`Imported ${count} chat${count === 1 ? '' : 's'} as read-only archived chats${replace ? ' and replaced your settings' : ''}. Reloading…`);
+      location.href = location.pathname;
+    } catch (error) { reloading = false; dataStatus(`Could not import: ${error.message}`); setDataBusy(false); }
+  };
+  $('merge-data').addEventListener('click', () => runImport(false));
+  $('replace-data').addEventListener('click', () => runImport(true));
+  $('delete-all-data').addEventListener('click', async () => {
+    if (busy || portableBusy) { $('data-status').textContent = 'Stop active work before deleting data.'; return; }
+    if (!confirm('Delete every Pi Accanto chat, archived chat, draft and setting stored on this device? This cannot be undone.')) return;
+    $('delete-all-data').disabled = true;
+    $('data-status').textContent = 'Deleting local data…';
+    reloading = true;
+    try {
+      await editChatData(clearAllData);
+      location.href = location.pathname;
+    } catch (error) {
+      reloading = false;
+      $('delete-all-data').disabled = false;
+      $('data-status').textContent = `Could not delete all data: ${error.message}`;
+    }
+  });
   backupUI({
     embedded, currentId: () => conversationId,
     busy: () => busy || portableBusy || Boolean(attachments?.working()),
@@ -1162,6 +1320,11 @@ async function start() {
         return;
       }
       clearInterval(reminder);
+      const exists = await navigator.locks.request('accanto-portable-operation', { mode: 'shared' }, async () => {
+        const { conversations } = await chrome.storage.local.get('conversations');
+        return Object.hasOwn(conversations || {}, conversationId);
+      });
+      if (!exists) { location.href = location.pathname; return; }
       ownsConversation = true;
       $('panel-owner').hidden = true;
       for (const element of document.body.children) element.inert = false;
