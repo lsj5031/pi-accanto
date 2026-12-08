@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0
+
+- Delete individual chats from **Your chats**, or clear all local chats, drafts,
+  and saved settings from Settings.
+- Export all chat histories and settings to one JSON file. Import it to merge
+  chats as read-only archives or replace local data. Saved API keys are excluded.
+- Removing all-site access asks to retain access for the configured model and
+  saved search provider. Saving a new search key requests access in the same click.
+
 ## 0.4.3
 
 - Model, PDF and web-source requests from the embedded companion no longer
