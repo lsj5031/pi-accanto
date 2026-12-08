@@ -29,7 +29,15 @@ async function operation(mode, run, storeName = 'chats') {
 }
 export const listArchives = () => operation('readonly', store => store.getAll(), 'headers');
 export const getArchive = id => operation('readonly', store => store.get(id));
-export const importArchives = backup => operation('readwrite', (store, tx) => {
+export const deleteArchive = id => operation('readwrite', (store, tx) => {
+  store.delete(id);
+  tx.objectStore('headers').delete(id);
+});
+export const importArchives = (backup, { replace = false } = {}) => operation('readwrite', (store, tx) => {
+  if (replace) {
+    store.clear();
+    tx.objectStore('headers').clear();
+  }
   for (const chat of backup.conversations) {
     const id = `archive-${crypto.randomUUID()}`;
     store.add({ ...chat, id, archived: true });

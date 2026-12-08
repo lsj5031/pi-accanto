@@ -5,7 +5,7 @@ import test from 'node:test';
 // Run the production handler with controlled Chrome API completions. These
 // exercise feedback races, not Chrome's native permission prompt.
 const source = await readFile(new URL('./panel.js', import.meta.url), 'utf8');
-const handler = source.slice(source.indexOf('  let allSitesAllowed = false;'), source.indexOf('  const searchConfig ='));
+const handler = source.slice(source.indexOf('  let allSitesAllowed = false;'), source.indexOf('  const searchCredentials ='));
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
 const deferred = () => {
   let resolve;
@@ -39,8 +39,8 @@ async function setup(initiallyAllowed = false) {
     runtime: { getManifest: () => ({ host_permissions: ['file:///*', 'https://mcp.exa.ai/*'] }) },
     storage: { local: { get: async () => ({}) }, session: { get: async () => ({}) } },
   };
-  await new AsyncFunction('$', 'chrome', 'allSiteOrigins', 'endpoint', 'searchOrigins', 'showAttachment', handler)(
-    id => elements[id], chrome, ['http://*/*', 'https://*/*'], 'https://model.example/v1', { exa: 'https://mcp.exa.ai/*' }, async () => {},
+  await new AsyncFunction('$', 'chrome', 'allSiteOrigins', 'endpoint', 'searchOrigins', 'showAttachment', 'savedProvider', handler)(
+    id => elements[id], chrome, ['http://*/*', 'https://*/*'], 'https://model.example/v1', { exa: 'https://mcp.exa.ai/*', brave: 'https://api.search.brave.com/*' }, async () => {}, () => 'brave',
   );
   return {
     elements, requests, pendingContains,
@@ -80,7 +80,7 @@ test('removal events preserve service reconfirmation, even when they finish late
   const removal = elements.click();
   // Service reconfirmation is issued inside the click gesture, before removal settles.
   assert.equal(requests.length, 1);
-  assert.deepEqual(requests[0].options.origins, ['https://mcp.exa.ai/*', 'https://model.example/*']);
+  assert.deepEqual(requests[0].options.origins, ['https://mcp.exa.ai/*', 'https://model.example/*', 'https://api.search.brave.com/*']);
   assert.match(elements['access-status'].textContent, /Confirm model and search service access/);
   assert.equal(elements['all-sites'].disabled, true);
   requests[0].resolve(false);

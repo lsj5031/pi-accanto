@@ -2,8 +2,8 @@
 // These functions only touch stored data; they never contact a model or provider.
 import { IndexedDbStorage } from '@earendil-works/pi-durable/storage/indexeddb';
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
-import { importArchives, listArchives, getArchive } from './archives.js';
-import { snapshotMessages, validateBackup } from './portable.js';
+import { deleteArchive, importArchives, listArchives, getArchive } from './archives.js';
+import { BACKUP_LIMITS, snapshotMessages, validateBackup } from './portable.js';
 import { inspectPortableSource } from './backup-ui.js';
 
 const TRANSCRIPTS = ['pi-tab-live-v1', 'pi-tab-prototype-v1'];
@@ -47,32 +47,11 @@ async function clearChatStorage(id) {
   for (const name of chatDatabases(id)) if (present.has(name)) await clearDatabase(name);
 }
 
-async function archiveOperation(mode, run) {
-  const db = await new Promise((resolve, reject) => {
-    const request = indexedDB.open(ARCHIVES, 1);
-    request.onupgradeneeded = () => {
-      request.result.createObjectStore('chats', { keyPath: 'id' });
-      request.result.createObjectStore('headers', { keyPath: 'id' });
-    };
-    request.onerror = () => reject(request.error);
-    request.onsuccess = () => resolve(request.result);
-  });
-  try {
-    return await new Promise((resolve, reject) => {
-      const tx = db.transaction(['chats', 'headers'], mode);
-      let result;
-      try { result = run(tx); } catch (error) { try { tx.abort(); } catch { /* Already aborted. */ } reject(error); return; }
-      tx.oncomplete = () => resolve(result);
-      tx.onerror = tx.onabort = () => reject(tx.error || new Error('Could not update archived chats.'));
-    });
-  } finally { db.close(); }
-}
-
 /** Remove one conversation: its catalog entry, transcript, sources and archived copy. */
 export async function deleteChat(id) {
   if (typeof id !== 'string' || !id) throw new Error('Unknown conversation.');
   if (id.startsWith('archive-')) {
-    await archiveOperation('readwrite', tx => { tx.objectStore('chats').delete(id); tx.objectStore('headers').delete(id); });
+    await deleteArchive(id);
     return;
   }
   await clearChatStorage(id);
@@ -89,59 +68,104 @@ export async function clearAllData() {
 }
 
 /** Build the versioned export: every chat plus the settings that are safe to move. */
-export async function exportData(current) {
+export async function exportData(formats) {
   const { conversations = {} } = await chrome.storage.local.get('conversations');
+  const databases = await existingDatabases();
   const chats = [];
   for (const meta of Object.values(conversations)) {
-    const messages = meta.id === current?.id ? current.messages : snapshotMessages(await readChatMessages(meta.id));
-    chats.push({ id: meta.id, title: meta.title || 'Conversation', updatedAt: meta.updatedAt || 0, messages });
+    const messages = snapshotMessages(await readChatMessages(meta.id, databases));
+    chats.push({ id: meta.id, title: meta.title?.trim().slice(0, 200) || 'Conversation', updatedAt: meta.updatedAt || 0, messages });
   }
   for (const header of await listArchives()) {
     const record = await getArchive(header.id);
     if (record) chats.push({ id: record.id, title: record.title, archived: true, messages: record.messages, sources: record.sources });
   }
   const stored = await chrome.storage.local.get(SETTINGS_KEYS);
-  const settings = {};
-  for (const key of SETTINGS_KEYS) if (stored[key] !== undefined) settings[key] = stored[key];
-  return { version: DATA_VERSION, exportedAt: new Date().toISOString(), chats, settings };
+  const settings = validateSettings(stored, formats);
+  const exportedAt = new Date().toISOString();
+  const file = new Blob([JSON.stringify({ version: DATA_VERSION, exportedAt, chats, settings })], { type: 'application/json' });
+  if (file.size > BACKUP_LIMITS.bytes) throw new Error('The export exceeds the 80 MiB import limit.');
+  await validateChats(chats);
+  return { file, exportedAt, count: chats.length };
 }
 
-/** Parse and validate an import file. Throws before anything is written. */
-export async function readDataFile(text) {
-  const fail = message => { throw new Error(`${message} Nothing was changed.`); };
-  let value;
-  try { value = JSON.parse(text); } catch { fail('That file is not valid JSON.'); }
-  if (!value || typeof value !== 'object' || Array.isArray(value)) fail('That file is not a Pi Accanto chat export.');
-  if (value.version !== DATA_VERSION || !Array.isArray(value.chats)) fail(`That file is not a version ${DATA_VERSION} Pi Accanto chat export.`);
-  if (!value.chats.length) fail('That export contains no chats.');
-  if (value.settings !== undefined && (typeof value.settings !== 'object' || value.settings === null)) fail('That export has an invalid settings block.');
-  const conversations = value.chats.map(chat => {
+function fail(message) { throw new Error(`${message} Nothing was changed.`); }
+
+function validateSettings(settings = {}, { modelApis, searchOrigins }) {
+  if (!settings || typeof settings !== 'object' || Array.isArray(settings)) fail('Invalid settings block.');
+  const { mode, searchProvider, modelConnection, companionHiddenSites } = settings;
+  const clean = {};
+  if (mode !== undefined) {
+    if (!['live', 'scripted'].includes(mode)) fail('Invalid model mode.');
+    clean.mode = mode;
+  }
+  if (searchProvider !== undefined) {
+    if (typeof searchProvider !== 'string' || !Object.hasOwn(searchOrigins, searchProvider)) fail('Unknown search provider.');
+    clean.searchProvider = searchProvider;
+  }
+  if (modelConnection !== undefined) {
+    if (!modelConnection || typeof modelConnection !== 'object') fail('Invalid model connection.');
+    const { endpoint, modelId, api = 'openai-completions', imageInput = false } = modelConnection;
+    const url = typeof endpoint === 'string' && URL.parse(endpoint);
+    if (!url || !['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) fail('Invalid model endpoint.');
+    if (typeof modelId !== 'string' || !modelId.trim() || typeof api !== 'string' || !Object.hasOwn(modelApis, api) || typeof imageInput !== 'boolean') fail('Invalid model configuration.');
+    clean.modelConnection = { endpoint, modelId, api, imageInput };
+  }
+  if (companionHiddenSites !== undefined) {
+    if (!Array.isArray(companionHiddenSites) || !companionHiddenSites.every(site => {
+      const url = typeof site === 'string' && URL.parse(site);
+      return url && ['http:', 'https:'].includes(url.protocol) && site === url.origin;
+    })) fail('Invalid hidden companion sites.');
+    clean.companionHiddenSites = companionHiddenSites;
+  }
+  return clean;
+}
+
+async function validateChats(chats) {
+  const conversations = chats.map(chat => {
     if (!chat || typeof chat.title !== 'string' || !chat.title.trim() || chat.title.length > 200) fail('A chat in that export has no usable title.');
     if (!Array.isArray(chat.messages)) fail('A chat in that export has no message list.');
     if (chat.sources !== undefined && !Array.isArray(chat.sources)) fail('A chat in that export has an invalid source list.');
     return { title: chat.title, messages: chat.messages, sources: chat.sources || [] };
   });
   // The portable validator owns message blocks, image decoding and size limits.
-  const backup = await validateBackup({ format: 'pi-accanto-archive', version: 1, conversations }, inspectPortableSource).catch(() => fail('That export is corrupt or unsupported.'));
-  const settings = {};
-  for (const key of SETTINGS_KEYS) if (value.settings?.[key] !== undefined) settings[key] = value.settings[key];
+  return validateBackup({ format: 'pi-accanto-archive', version: 1, conversations }, inspectPortableSource, 10000).catch(() => fail('Chat data exceeds the import limits or contains unsupported content.'));
+}
+
+/** Parse and validate an import file. Throws before anything is written. */
+export async function readDataFile(text, formats) {
+  let value;
+  try { value = JSON.parse(text); } catch { fail('That file is not valid JSON.'); }
+  if (value?.version !== DATA_VERSION || !Array.isArray(value.chats)) fail(`That file is not a version ${DATA_VERSION} Pi Accanto chat export.`);
+  const settings = validateSettings(value.settings, formats);
+  const backup = await validateChats(value.chats);
   return { backup, settings, chats: backup.conversations };
 }
 
 /** Import a validated file. Chats arrive as read-only archives, so nothing is overwritten silently. */
 export async function importData({ backup, settings }, { replace = false } = {}) {
-  if (replace) await clearAllData();
-  await importArchives(backup);
-  // A merge keeps this installation's settings; only a replace adopts the file's.
-  if (!replace) return;
-  const allowed = {};
-  for (const key of SETTINGS_KEYS) if (settings[key] !== undefined) allowed[key] = settings[key];
-  if (Object.keys(allowed).length) await chrome.storage.local.set(allowed);
+  if (!replace) return importArchives(backup);
+  const previous = await chrome.storage.local.get(SETTINGS_KEYS);
+  const newKeys = Object.keys(settings);
+  // Reserve space for replacement settings before erasing anything. The archive
+  // transaction rolls back its clears as well as its inserts on a write failure.
+  if (newKeys.length) await chrome.storage.local.set(settings);
+  try {
+    await importArchives(backup, { replace: true });
+  } catch (error) {
+    await chrome.storage.local.remove(newKeys.filter(key => !Object.hasOwn(previous, key)));
+    await chrome.storage.local.set(previous);
+    throw error;
+  }
+  for (const name of await existingDatabases()) if (name !== ARCHIVES) await clearDatabase(name);
+  const keys = await chrome.storage.local.get(null);
+  await chrome.storage.local.remove(Object.keys(keys).filter(key => !Object.hasOwn(settings, key)));
+  await chrome.storage.session.clear();
 }
 
 /** Read a conversation's stored messages without an open panel harness. */
-export async function readChatMessages(id) {
-  const present = await existingDatabases();
+async function readChatMessages(id, present) {
+  const entries = [];
   for (const base of TRANSCRIPTS.map(prefix => (id === 'legacy' ? prefix : `${prefix}-${id}`))) {
     if (!present.has(base)) continue;
     const storage = await IndexedDbStorage.open(base);
@@ -149,15 +173,13 @@ export async function readChatMessages(id) {
       const conversations = await storage.scanConversations({}, 1, undefined, BACKGROUND_CONTEXT);
       const conversationId = conversations.items[0]?.id;
       if (!conversationId) continue;
-      const entries = [];
       let cursor;
       do {
         const page = await storage.scanEntries({ conversationId, order: 'ascending' }, 256, cursor, BACKGROUND_CONTEXT);
         entries.push(...page.items);
         cursor = page.next;
       } while (cursor);
-      return entries;
     } finally { await storage.close(BACKGROUND_CONTEXT); }
   }
-  return [];
+  return entries;
 }

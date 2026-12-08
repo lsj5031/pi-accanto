@@ -714,10 +714,10 @@ async function start() {
   };
   new MutationObserver(statusChanged).observe($('status'), { childList: true });
   const requestedTab = parameters.get('tab');
-  const conversation = await conversationRequest({
+  const conversation = await navigator.locks.request('accanto-portable-operation', { mode: 'shared' }, () => conversationRequest({
     tabId: requestedTab !== null ? Number(requestedTab) : undefined,
     id: parameters.get('conversation') || undefined,
-  });
+  }));
   conversationId = conversation.id;
   conversationTabId = conversation.tabId;
   browserSession = conversation.browserSession;
@@ -763,9 +763,30 @@ async function start() {
       if (!busy && (settingsOnly || ownsConversation)) void reloadPanel();
     }
   });
+  // New owners also check the catalog under this lock before enabling writes.
+  const editChatData = async (run, targetId) => {
+    if (busy || portableBusy || attachments?.working()) throw new Error('Stop active work before changing chat data.');
+    portableBusy = true;
+    document.body.inert = true;
+    try {
+      await draftWrites;
+      return await navigator.locks.request('accanto-portable-operation', { ifAvailable: true }, async lock => {
+        if (!lock) throw new Error('Another chat operation is running. Try again when it finishes.');
+        const { held } = await navigator.locks.query();
+        const ownedHere = ownsConversation && `pi-accanto-owner-${conversationId}`;
+        if (held.some(({ name }) => name !== ownedHere && (targetId ? name === `pi-accanto-owner-${targetId}` : name.startsWith('pi-accanto-owner-')))) {
+          throw new Error('Close the other open chat panel before changing its data.');
+        }
+        return run();
+      });
+    } finally {
+      document.body.inert = false;
+      portableBusy = false;
+    }
+  };
   let deleteTimer;
   const disarmDelete = remove => {
-    delete clearTimeout(deleteTimer);
+    clearTimeout(deleteTimer);
     delete remove.dataset.confirm;
     remove.textContent = 'Delete';
     remove.setAttribute('aria-label', `Delete chat: ${remove.dataset.title}`);
@@ -788,14 +809,14 @@ async function start() {
       remove.disabled = true;
       try {
         if (id === conversationId) reloading = true;
-        await deleteChat(id);
+        await editChatData(() => deleteChat(id), id);
         if (id === conversationId) {
           location.href = location.pathname;
           return;
         }
         showConversations((await conversationRequest()).conversations);
         $('status').textContent = 'Chat deleted · Erased from this device';
-      } catch (error) { $('status').textContent = `Could not delete chat: ${error.message}`; remove.disabled = false; }
+      } catch (error) { reloading = false; $('status').textContent = `Could not delete chat: ${error.message}`; remove.disabled = false; }
       return;
     }
     const button = event.target.closest('button');
@@ -841,6 +862,14 @@ async function start() {
   $('custom-image-input').checked = Boolean(modelConnection?.imageInput);
   $('remember-model-key').checked = credential.remember;
   $('forget-model-key').hidden = !credential.apiKey;
+  const providerLocal = await chrome.storage.local.get('searchProvider');
+  const providerSession = await chrome.storage.session.get('searchProvider');
+  const savedProvider = () => providerSession.searchProvider ?? providerLocal.searchProvider ?? 'exa';
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (changes.searchProvider && ['local', 'session'].includes(area)) {
+      (area === 'session' ? providerSession : providerLocal).searchProvider = changes.searchProvider.newValue;
+    }
+  });
   let allSitesAllowed = false;
   let accessPending = false;
   const showAccess = async (updateStatus = !accessPending) => {
@@ -864,7 +893,7 @@ async function start() {
       // Both calls are issued before any await: the click's gesture is consumed
       // by the first asynchronous hop, and remove() needs no gesture.
       if (allSitesAllowed) {
-        const services = [...chrome.runtime.getManifest().host_permissions.filter(origin => /^https?:/.test(origin)), ...(endpoint ? [`${new URL(endpoint).origin}/*`] : []), searchOrigins[$('search-provider').value] || searchOrigins.exa];
+        const services = [...chrome.runtime.getManifest().host_permissions.filter(origin => /^https?:/.test(origin)), ...(endpoint ? [`${new URL(endpoint).origin}/*`] : []), searchOrigins[savedProvider()] || searchOrigins.exa];
         const removed = chrome.permissions.remove({ origins: allSiteOrigins });
         // Chrome removes covered narrow grants too, even required model/API
         // hosts. Restore service access without restoring arbitrary websites.
@@ -882,10 +911,9 @@ async function start() {
   const accessChanged = () => { void showAccess(); void showAttachment(); };
   chrome.permissions.onAdded.addListener(accessChanged);
   chrome.permissions.onRemoved.addListener(accessChanged);
-  const searchConfig = { ...await chrome.storage.local.get('searchProvider'), ...await chrome.storage.session.get('searchProvider') };
   const searchCredentials = { tinyfish: await readCredential('tinyfishKey'), brave: await readCredential('braveKey') };
   const searchNames = { exa: 'Exa', tinyfish: 'TinyFish', brave: 'Brave' };
-  $('search-provider').value = searchNames[searchConfig.searchProvider] ? searchConfig.searchProvider : 'exa';
+  $('search-provider').value = Object.hasOwn(searchNames, savedProvider()) ? savedProvider() : 'exa';
   $('search-state').textContent = `· ${searchNames[$('search-provider').value]}`;
   $('brave-storage').checked = Boolean(searchCredentials.brave.braveStorage);
   const showProviderSettings = () => {
@@ -1168,18 +1196,14 @@ async function start() {
     setDataBusy(true);
     dataStatus('Preparing export…');
     try {
-      const current = ownsConversation && root && !settingsOnly
-        ? { id: conversationId, messages: (await snapshotChat(root, attachments, context, conversationId)).messages }
-        : undefined;
-      const data = await exportData(current);
-      const json = JSON.stringify(data);
-      const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+      const { file, count, exportedAt } = await navigator.locks.request('accanto-portable-operation', () => exportData({ modelApis, searchOrigins }));
+      const url = URL.createObjectURL(file);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `accanto-chats-${data.exportedAt.slice(0, 10)}.json`;
+      link.download = `accanto-chats-${exportedAt.slice(0, 10)}.json`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
-      dataStatus(`Export ready: ${data.chats.length} chat${data.chats.length === 1 ? '' : 's'} and settings. Check browser downloads to confirm it was saved.`);
+      dataStatus(`Export ready: ${count} chat${count === 1 ? '' : 's'} and settings. Check browser downloads to confirm it was saved.`);
     } catch (error) { dataStatus(`Could not export: ${error.message}`); }
     finally { setDataBusy(false); }
   });
@@ -1193,7 +1217,7 @@ async function start() {
     dataStatus('Checking file…');
     try {
       if (file.size > 80 * 1024 * 1024) throw new Error('That file is larger than the 80 MiB import limit. Nothing was changed.');
-      pendingImport = await readDataFile(await file.text());
+      pendingImport = await readDataFile(await file.text(), { modelApis, searchOrigins });
       const messages = pendingImport.chats.reduce((total, chat) => total + chat.messages.length, 0);
       $('import-summary').textContent = `Ready: ${pendingImport.chats.length} chat${pendingImport.chats.length === 1 ? '' : 's'}, ${messages} message${messages === 1 ? '' : 's'}. Merge adds them as read-only archived chats and keeps your current settings. Replace deletes every local chat and setting, then applies the file's settings.`;
       $('import-preview').hidden = false;
@@ -1216,12 +1240,13 @@ async function start() {
       // Own the reload: the storage changes below would otherwise reload this
       // panel with its old conversation id, which no longer exists.
       reloading = true;
-      await importData(pendingImport, { replace });
+      if (replace) await editChatData(() => importData(pendingImport, { replace }));
+      else await navigator.locks.request('accanto-portable-operation', () => importData(pendingImport));
       pendingImport = undefined;
       $('import-preview').hidden = true;
       dataStatus(`Imported ${count} chat${count === 1 ? '' : 's'} as read-only archived chats${replace ? ' and replaced your settings' : ''}. Reloading…`);
       location.href = location.pathname;
-    } catch (error) { dataStatus(`Could not import: ${error.message}`); setDataBusy(false); }
+    } catch (error) { reloading = false; dataStatus(`Could not import: ${error.message}`); setDataBusy(false); }
   };
   $('merge-data').addEventListener('click', () => runImport(false));
   $('replace-data').addEventListener('click', () => runImport(true));
@@ -1232,9 +1257,10 @@ async function start() {
     $('data-status').textContent = 'Deleting local data…';
     reloading = true;
     try {
-      await clearAllData();
+      await editChatData(clearAllData);
       location.href = location.pathname;
     } catch (error) {
+      reloading = false;
       $('delete-all-data').disabled = false;
       $('data-status').textContent = `Could not delete all data: ${error.message}`;
     }
@@ -1294,6 +1320,11 @@ async function start() {
         return;
       }
       clearInterval(reminder);
+      const exists = await navigator.locks.request('accanto-portable-operation', { mode: 'shared' }, async () => {
+        const { conversations } = await chrome.storage.local.get('conversations');
+        return Object.hasOwn(conversations || {}, conversationId);
+      });
+      if (!exists) { location.href = location.pathname; return; }
       ownsConversation = true;
       $('panel-owner').hidden = true;
       for (const element of document.body.children) element.inert = false;

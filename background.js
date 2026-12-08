@@ -136,6 +136,27 @@ async function trustedPanel(sender) {
   return companionDocuments[sender.documentId] === sender.tab.id;
 }
 
+async function hasLegacyChat() {
+  for (const { name } of await indexedDB.databases()) {
+    if (!['pi-tab-live-v1', 'pi-tab-prototype-v1'].includes(name)) continue;
+    const hasChat = await new Promise((resolve, reject) => {
+      const request = indexedDB.open(name);
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        try {
+          if (!db.objectStoreNames.contains('conversations')) { resolve(false); return; }
+          const count = db.transaction('conversations').objectStore('conversations').count();
+          count.onsuccess = () => resolve(count.result > 0);
+          count.onerror = () => reject(count.error);
+        } finally { db.close(); }
+      };
+    });
+    if (hasChat) return true;
+  }
+  return false;
+}
+
 // Serialize catalog and tab-map updates in the service worker, including first
 // initialization. Independent panels must never race to claim a tab or session.
 let updates = Promise.resolve();
@@ -194,11 +215,8 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     const archives = await listArchives();
     const archived = archives.find(chat => chat.id === message.id);
     if (archived) return { id: archived.id, browserSession, conversations: [...Object.values(conversations), ...archives.map(({ id, title }) => ({ id, title: `${title} · Archive` }))] };
-    if (!Object.keys(conversations).length) {
-      const databases = await indexedDB.databases();
-      if (databases.some(database => ['pi-tab-live-v1', 'pi-tab-prototype-v1'].includes(database.name))) {
-        conversations.legacy = { id: 'legacy', title: 'Earlier conversation' };
-      }
+    if (!Object.keys(conversations).length && await hasLegacyChat()) {
+      conversations.legacy = { id: 'legacy', title: 'Earlier conversation' };
     }
     let tabId = isCompanion(sender) ? sender.tab.id : message.tabId;
     if (!Number.isInteger(tabId)) {
