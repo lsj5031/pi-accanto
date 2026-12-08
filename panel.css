@@ -144,6 +144,12 @@ select { appearance: none; height: auto; padding-right: 34px; background-image: 
 #conversation-bar .sheet-row { justify-content: space-between; width: 100%; flex-shrink: 0; padding: 10px 8px; border-top: 1px solid var(--line); border-radius: 0; color: var(--link); }
 #restore-companions { color: var(--link); background: var(--secondary); }
 .research-settings { margin: 0 18px 8px; font-size: 12px; color: var(--muted); flex-shrink: 0; }
+#page-preview { max-height: 45vh; overflow: auto; }
+.page-preview-images { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.page-preview-images figure { margin: 0; width: 96px; }
+.page-preview-images img { width: 96px; height: auto; max-height: 96px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); }
+.page-preview-images figcaption { font-size: 11px; }
+.page-preview-text { margin: 0; padding: 8px; max-height: 220px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11px; line-height: 1.45; background: rgba(0, 0, 0, .04); border-radius: 6px; }
 .research-settings > summary { padding: 8px 0; list-style: none; font-size: 12px; font-weight: 500; }
 #research-settings { margin: 20px 0 0; padding-top: 12px; border-top: 1px solid var(--line); }
 #research-settings > summary { font-size: 14px; font-weight: 600; }
