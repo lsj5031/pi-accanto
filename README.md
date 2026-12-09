@@ -10,6 +10,10 @@ back into a quiet little companion in the corner. *Accanto* means “beside” i
 
 [![Build and fixture tests](https://github.com/lsj5031/pi-accanto/actions/workflows/ci.yml/badge.svg)](https://github.com/lsj5031/pi-accanto/actions/workflows/ci.yml)
 
+## Install
+
+Download **`pi-accanto-VERSION.zip`** from the [latest release](https://github.com/lsj5031/pi-accanto/releases/latest), extract it, then open `chrome://extensions`, enable **Developer mode**, and choose **Load unpacked**. Full steps: [Get started](#get-started).
+
 ## See it in action
 
 ![A 25-second Accanto demo: meet the companion, ask about a booking, inspect Code Mode, search the web and approve a source](docs/screenshots/companion-tour.gif)
