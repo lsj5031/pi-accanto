@@ -1377,11 +1377,14 @@ async function start() {
     return inTarget((origin, url, mode) => globalThis.__accantoDefuddleExtract?.(origin, url, mode) ?? { error: 'Page extraction is unavailable in this tab. Reload the page and try again.' }, [nextMode]);
   };
   const collectInPage = async (jobs, limits) => inTarget((origin, url, nextJobs, nextLimits) => globalThis.__accantoCollectImages?.(origin, url, nextJobs, nextLimits) ?? { images: [], error: 'Image reading is unavailable in this tab.' }, [jobs, limits]);
-  const loadPageNormalization = (signal, { textOnly = false } = {}) => {
+  const loadPageNormalization = (signal, { textOnly = false, fresh = false } = {}) => {
     if (!attachment) return Promise.reject(new Error('No tab attached to this conversation.'));
     // A text-only model gets exactly what the preview shows: no images.
     const mode = imageInput && !textOnly ? pageImageMode : 'off';
     const key = `${attachment.id}|${attachment.url}|${mode}`;
+    // A model read always sees the page as it is now: a click can change the
+    // content without a navigation, so a kept read could be stale.
+    if (fresh) pageNormalizationCache.delete(key);
     if (!pageNormalizationCache.has(key)) {
       const pending = collectPage({ extract: extractInPage, collect: collectInPage, mode, limits: pageLimits, signal })
         .catch((error) => { pageNormalizationCache.delete(key); throw error; });
@@ -1489,7 +1492,7 @@ async function start() {
         toolContext.abortSignal?.throwIfAborted();
         if (!ownsConversation) throw new Error('Conversation moved while reading.');
         if (page.pdf) return pdfOutput(result);
-        return pageOutput(await loadPageNormalization(toolContext.abortSignal, { textOnly: __accantoTextOnly === true }));
+        return pageOutput(await loadPageNormalization(toolContext.abortSignal, { textOnly: __accantoTextOnly === true, fresh: true }));
       },
     }),
     defineTool({ name: 'type_in_focused_field', callers: ['model'], description: 'Replace the focused text field. Does not submit.', parameters: Type.Object({ text: Type.String() }),
