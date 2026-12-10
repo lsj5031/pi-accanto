@@ -11,7 +11,7 @@ this notice and `LICENSE` when distributing the extension. PDF font/CMap license
 also retained beside those resources.
 
 The current bundles use MIT-licensed Basecoat, Tailwind CSS, Pi packages, TypeBox, partial-json, marked,
-quickjs-wasi and Anthropic SDK, Apache-2.0-licensed OpenAI SDK, Google Gen AI SDK
+Defuddle (the extractor from Obsidian Web Clipper), quickjs-wasi and Anthropic SDK, Apache-2.0-licensed OpenAI SDK, Google Gen AI SDK
 and PDF.js, and DOMPurify under
 its offered Apache-2.0 alternative (the package also offers MPL-2.0). PDF.js's
 bundled fonts and CMaps carry additional notices; see

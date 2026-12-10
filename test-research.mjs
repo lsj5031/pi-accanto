@@ -64,7 +64,7 @@ try {
   assert.match(result.matches[0].text, /\$47\.20/);
   assert.doesNotMatch(JSON.stringify(result), /never-read|private-field-value|hidden-clause/);
   assert.match(await send('Find: nonexistent-evidence'), /"matches":\[\]/);
-  const calculation = String.raw`const page = JSON.parse(await tools.inspect_tab({})); const values = page.text.match(/(\d+) at (\d+\.\d{2}); delivery (\d+\.\d{2})/); text({quantity: Number(values[1]), unitPrice: Number(values[2]), delivery: Number(values[3]), total: Number(values[1]) * Number(values[2]) + Number(values[3]), url: page.url});`;
+  const calculation = String.raw`const page = JSON.parse(await tools.inspect_tab({})); const values = page.markdown.match(/(\d+) at (\d+\.\d{2}); delivery (\d+\.\d{2})/); text({quantity: Number(values[1]), unitPrice: Number(values[2]), delivery: Number(values[3]), total: Number(values[1]) * Number(values[2]) + Number(values[3]), url: page.url});`;
   assert.match(await send(`Code: ${calculation}`), /90\.75/);
   await panel.locator('article.toolResult details').last().evaluate((element) => { element.open = true; });
   assert.match(await panel.locator('article.toolResult .nested-activity').last().textContent(), /Read this pageComplete/);

@@ -157,7 +157,7 @@ try {
   const catalog = await code('text(JSON.parse(await tools.list_sources({})));');
   assert.match(catalog, /comparison.pdf/);
   assert.doesNotMatch(catalog, /TEXT-ONLY|PDF-ONLY|tabId|documentId|"session"|blob/);
-  const compared = await code(`const page=JSON.parse(await tools.inspect_tab({})); const pdf=JSON.parse(await tools.read_source({source_id:"${pdfId}"})); text({page:page.text,pdf:pdf.pages});`);
+  const compared = await code(`const page=JSON.parse(await tools.inspect_tab({})); const pdf=JSON.parse(await tools.read_source({source_id:"${pdfId}"})); text({page:page.markdown,pdf:pdf.pages});`);
   assert.match(compared, /MAIN-ONLY.*731/);
   assert.match(compared, /PDF-ONLY.*283/);
   assert.match(compared, /PINE-64/);

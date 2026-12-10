@@ -37,6 +37,9 @@
         <input id="model-id" required spellcheck="false" placeholder="Model listed by /models">
         <label class="checkbox"><input id="custom-image-input" type="checkbox">My custom model accepts images</label>
         <p>Known model profiles determine image support automatically. For unknown models, enable only if your server supports image input.</p>
+        <label for="page-images">Page images</label>
+        <select id="page-images" aria-describedby="page-images-help"><option value="off">Off · text only</option><option value="smart">Smart · content images</option><option value="all">All · include small images</option></select>
+        <p id="page-images-help">Images in the article are resized, re-encoded and sent with the page text, in order. Smart drops icons, tracking pixels and duplicates; up to 10 images and 6 MiB are sent per read.</p>
         <label for="api-key">API key</label>
         <input id="api-key" type="password" autocomplete="off" spellcheck="false" aria-describedby="key-help">
         <label class="checkbox"><input id="remember-model-key" type="checkbox" checked>Remember API key on this device</label>
@@ -119,6 +122,12 @@
     </div>
     <button type="button" id="allow-site">Allow this site</button>
   </section>
+  <details id="page-preview" class="research-settings" hidden>
+    <summary>What the model sees <span id="page-preview-state"></span></summary>
+    <p id="page-preview-note" class="context-hint"></p>
+    <div id="page-preview-images" class="page-preview-images"></div>
+    <pre id="page-preview-text" class="page-preview-text"></pre>
+  </details>
   <details id="research-settings" class="research-settings">
     <summary>Web search <span id="search-state">· Exa</span></summary>
     <form id="search-settings">

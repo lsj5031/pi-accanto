@@ -32,6 +32,8 @@
     "release:prepare": "node release.mjs",
     "test:portable": "node --test test-portable.mjs && node test-backup-ui.mjs",
     "test:chat-data": "node test-chat-data.mjs",
+    "test:normalize": "node --test test-normalize.mjs",
+    "test:page-images": "node build.mjs && node --test test-page-images.mjs",
     "test:release": "node --test test-release.mjs"
   },
   "dependencies": {
@@ -40,6 +42,7 @@
     "@earendil-works/pi-codemode": "1.4.0",
     "@earendil-works/pi-durable": "1.4.0",
     "basecoat-css": "1.0.2",
+    "defuddle": "0.19.13",
     "dompurify": "3.4.17",
     "marked": "18.1.2",
     "pdfjs-dist": "6.5.438",
