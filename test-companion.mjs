@@ -26,7 +26,7 @@ manifest.host_permissions.push('http://127.0.0.1/*');
 delete manifest.commands['enlarge-chat'].suggested_key;
 await writeFile(resolve(extension, 'manifest.json'), JSON.stringify(manifest));
 const invoice = await readFile('docs/examples/code-mode-invoice.html', 'utf8');
-const calculation = String.raw`const page = JSON.parse(await tools.inspect_tab({})); const m = page.text.match(/(\d+) at (\d+\.\d{2}); delivery (\d+\.\d{2})/); text(Number(m[1]) * Number(m[2]) + Number(m[3]));`;
+const calculation = String.raw`const page = JSON.parse(await tools.inspect_tab({})); const m = page.markdown.match(/(\d+) at (\d+\.\d{2}); delivery (\d+\.\d{2})/); text(Number(m[1]) * Number(m[2]) + Number(m[3]));`;
 const binaryPayload = Buffer.alloc(512013);
 for (let index = 0; index < binaryPayload.length; index += 1) binaryPayload[index] = (index * 37 + 11) & 255;
 const binaryHash = createHash('sha256').update(binaryPayload).digest('hex');
