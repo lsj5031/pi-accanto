@@ -47,6 +47,14 @@ function imageCandidate(image) {
   };
 }
 
+// A PDF shown inside the page is a viewer, not text: say so, and point the
+// reader at the PDF's own tab.
+function embeddedPdfNotice() {
+  return document.querySelector('embed[type="application/pdf"],object[type="application/pdf"],iframe[src$=".pdf"]')
+    ? 'Embedded PDF viewer text is not included. Open the PDF\u2019s original URL in its own tab and attach it to read it.'
+    : '';
+}
+
 function extract(origin, url, mode) {
   if (!sameDocument(origin, url)) return { error: 'The attached tab moved to another site or local file. Choose Use this page to attach it explicitly.' };
   if (document.contentType === 'application/pdf') return { error: 'This tab is a PDF. PDFs are read with inspect_tab.' };
@@ -73,7 +81,7 @@ function extract(origin, url, mode) {
       url: location.href,
       markdown: document.body.innerText.slice(0, 4000),
       images: [],
-      note: 'Article extraction found no content, so this is the visible page text without images.',
+      note: ['Article extraction found no content, so this is the visible page text without images.', embeddedPdfNotice()].filter(Boolean).join(' '),
       fields: editableFields(),
     };
   }
@@ -88,7 +96,7 @@ function extract(origin, url, mode) {
     url: location.href,
     markdown,
     images,
-    note: '',
+    note: embeddedPdfNotice(),
     fields: editableFields(),
   };
 }
