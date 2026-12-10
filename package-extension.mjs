@@ -6,7 +6,7 @@ const dist = resolve('dist');
 const manifest = JSON.parse(await readFile(resolve(dist, 'manifest.json'), 'utf8'));
 if (manifest.action.default_popup) throw new Error('Package the built dist folder, not the source checkout.');
 if (!/^\d+\.\d+\.\d+(?:\.\d+)?$/.test(manifest.version)) throw new Error('Invalid extension version.');
-for (const file of ['panel.js', 'panel.html', 'companion.html', 'companion-bridge.js', 'companion-host.js', 'background.js', 'codemode-worker.js', 'quickjs.wasm', 'basecoat.css', 'panel.css', 'pdf.worker.mjs', 'third-party/index.json', 'LICENSE', 'THIRD_PARTY_NOTICES.md']) {
+for (const file of ['panel.js', 'panel.html', 'companion.html', 'companion-bridge.js', 'companion-host.js', 'background.js', 'codemode-worker.js', 'page-extract.js', 'quickjs.wasm', 'basecoat.css', 'panel.css', 'pdf.worker.mjs', 'third-party/index.json', 'LICENSE', 'THIRD_PARTY_NOTICES.md']) {
   await access(resolve(dist, file));
 }
 // esbuild's metadata identifies any imports left for Chrome to resolve.

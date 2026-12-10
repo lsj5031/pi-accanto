@@ -16,7 +16,7 @@ test('manifest public key pins the documented extension identity', async () => {
   assert.equal(id, 'iojliefpiallbakabkahmiaadgmlfjkf', 'Changing the key changes the gateway origin and extension storage identity');
 });
 
-const required = ['panel.js', 'panel.html', 'companion.html', 'companion-bridge.js', 'companion-host.js', 'background.js', 'codemode-worker.js', 'quickjs.wasm', 'basecoat.css', 'panel.css', 'pdf.worker.mjs', 'third-party/index.json', 'LICENSE', 'THIRD_PARTY_NOTICES.md'];
+const required = ['panel.js', 'panel.html', 'companion.html', 'companion-bridge.js', 'companion-host.js', 'background.js', 'codemode-worker.js', 'page-extract.js', 'quickjs.wasm', 'basecoat.css', 'panel.css', 'pdf.worker.mjs', 'third-party/index.json', 'LICENSE', 'THIRD_PARTY_NOTICES.md'];
 const extract = (archive, destination) => {
   if (process.platform === 'win32') {
     execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
