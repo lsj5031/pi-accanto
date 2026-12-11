@@ -34,7 +34,8 @@
     "test:chat-data": "node test-chat-data.mjs",
     "test:normalize": "node --test test-normalize.mjs",
     "test:page-images": "node build.mjs && node --test test-page-images.mjs",
-    "test:release": "node --test test-release.mjs"
+    "test:release": "node --test test-release.mjs",
+    "test:installers": "node --test test-installers.mjs"
   },
   "dependencies": {
     "@earendil-works/chord": "1.4.0",

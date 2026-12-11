@@ -1,8 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { readFile, writeFile } from 'node:fs/promises';
+import { copyFile, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+
+export const INSTALLERS = ['install-pi-accanto.ps1', 'install-pi-accanto.sh'];
 
 export async function prepareRelease({ root = process.cwd(), tag, verify = false } = {}) {
   const json = async file => JSON.parse(await readFile(resolve(root, file), 'utf8'));
@@ -28,21 +30,34 @@ export async function prepareRelease({ root = process.cwd(), tag, verify = false
   const expected = structuredClone(manifest); delete expected.action.default_popup;
   if (JSON.stringify(built) !== JSON.stringify(expected)) throw new Error('Archive manifest differs from release manifest.');
   const hash = createHash('sha256').update(await readFile(archive)).digest('hex');
-  const sums = `${hash}  ${name}\n`;
+  const installerHashes = [];
+  for (const installer of INSTALLERS) {
+    const data = await readFile(resolve(root, 'scripts', installer));
+    installerHashes.push(`${createHash('sha256').update(data).digest('hex')}  ${installer}`);
+  }
+  const sums = [`${hash}  ${name}`, ...installerHashes].join('\n') + '\n';
   const sumPath = resolve(root, 'artifacts/SHA256SUMS');
   const changelog = await readFile(resolve(root, 'CHANGELOG.md'), 'utf8');
   const section = changelog.split(`## ${pkg.version}\n`)[1]?.split('\n## ')[0]?.trim();
   if (!section) throw new Error('Missing maintained release notes.');
-  const notes = `${section}\n\nDownload **${name}** and **SHA256SUMS** below. This is a directly installable extension ZIP, not the CI artifact wrapper. Follow the README installation/update steps. No Chrome Web Store account is needed.\n`;
+  const notes = `${section}\n\nDownload **${name}**, **SHA256SUMS**, and the **install-pi-accanto.ps1** / **install-pi-accanto.sh** installers below. The installers download the latest release, verify its checksum, and extract it into a permanent folder; or follow the manual README installation/update steps. This is a directly installable extension ZIP, not the CI artifact wrapper. No Chrome Web Store account is needed.\n`;
   const notesPath = resolve(root, 'artifacts/RELEASE_NOTES.md');
   if (verify) {
     if (await readFile(sumPath, 'utf8') !== sums) throw new Error('Checksum verification failed.');
     if (await readFile(notesPath, 'utf8') !== notes) throw new Error('Release notes verification failed.');
+    for (const installer of INSTALLERS) {
+      const source = await readFile(resolve(root, 'scripts', installer));
+      const copied = await readFile(resolve(root, 'artifacts', installer));
+      if (!source.equals(copied)) throw new Error(`Release installer copy differs: ${installer}`);
+    }
   } else {
     await writeFile(sumPath, sums);
     await writeFile(notesPath, notes);
+    for (const installer of INSTALLERS) {
+      await copyFile(resolve(root, 'scripts', installer), resolve(root, 'artifacts', installer));
+    }
   }
-  return { name, hash };
+  return { name, hash, installers: INSTALLERS };
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   await prepareRelease({ tag: process.argv.find(v => /^v\d/.test(v)) || process.env.GITHUB_REF_NAME, verify: process.argv.includes('--verify') });

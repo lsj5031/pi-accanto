@@ -30,6 +30,7 @@ jobs:
       - run: npm run test:permissions
       - run: npm run test:panel-state
       - run: npm run test:identity
+      - run: npm run test:installers
       - run: npm run test:fixtures
       - run: npm run release:prepare -- "$GITHUB_REF_NAME" --verify
       - uses: actions/upload-artifact@v4
@@ -38,6 +39,8 @@ jobs:
           path: |
             artifacts/pi-accanto-*.zip
             artifacts/SHA256SUMS
+            artifacts/install-pi-accanto.ps1
+            artifacts/install-pi-accanto.sh
             artifacts/RELEASE_NOTES.md
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
@@ -77,14 +80,14 @@ jobs:
           gh release view "$tag" --json assets --jq '.assets[].name' > asset-names
           while IFS= read -r asset; do
             case "$asset" in
-              "pi-accanto-${tag#v}.zip"|SHA256SUMS) ;;
+              "pi-accanto-${tag#v}.zip"|SHA256SUMS|install-pi-accanto.ps1|install-pi-accanto.sh) ;;
               *) echo "Unexpected release asset. Review the draft manually." >&2; exit 1 ;;
             esac
           done < asset-names
           mkdir remote
           gh release download "$tag" --dir remote || true
           draft="$(gh release view "$tag" --json isDraft --jq .isDraft)"
-          for file in pi-accanto-*.zip SHA256SUMS; do
+          for file in pi-accanto-*.zip SHA256SUMS install-pi-accanto.ps1 install-pi-accanto.sh; do
             if test -f "remote/$file"; then
               cmp "$file" "remote/$file"
             else

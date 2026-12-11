@@ -12,7 +12,20 @@ back into a quiet little companion in the corner. *Accanto* means “beside” i
 
 ## Install
 
-Download **`pi-accanto-VERSION.zip`** from the [latest release](https://github.com/lsj5031/pi-accanto/releases/latest), extract it, then open `chrome://extensions`, enable **Developer mode**, and choose **Load unpacked**. Full steps: [Get started](#get-started).
+Fastest: run the installer for your system. It downloads the [latest release](https://github.com/lsj5031/pi-accanto/releases/latest), verifies `SHA256SUMS`, extracts the extension into a permanent folder, and opens `chrome://extensions` — then choose **Load unpacked** (first time) or **Reload** (updates). Download and inspect the script first; do not pipe it straight into a shell:
+
+```powershell
+Invoke-WebRequest https://raw.githubusercontent.com/lsj5031/pi-accanto/main/scripts/install-pi-accanto.ps1 -OutFile .\install-pi-accanto.ps1
+powershell -ExecutionPolicy Bypass -File .\install-pi-accanto.ps1
+```
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/lsj5031/pi-accanto/main/scripts/install-pi-accanto.sh -o install-pi-accanto.sh
+chmod +x install-pi-accanto.sh
+./install-pi-accanto.sh
+```
+
+Prefer manual steps? Download **`pi-accanto-VERSION.zip`**, extract it, then open `chrome://extensions`, enable **Developer mode**, and choose **Load unpacked**. Full steps: [Get started](#get-started).
 
 ## See it in action
 
@@ -95,7 +108,18 @@ you use Accanto.
 
 ### 1. Install in Chrome
 
-**Ready-built download (no Node.js required):**
+**Installer script (recommended, no Node.js required):**
+
+Download the script for your system from the [scripts folder](scripts) (or the commands under [Install](#install) above), inspect it, and run it. It:
+
+1. Downloads the latest release ZIP and `SHA256SUMS` from GitHub Releases.
+2. Verifies the ZIP checksum and aborts on any mismatch.
+3. Extracts into a permanent folder — `%LOCALAPPDATA%\PiAccanto\extension` on Windows, `~/Library/Application Support/PiAccanto/extension` on macOS, `~/.local/share/pi-accanto/extension` on Linux — keeping the previous folder as `extension.backup`.
+4. Opens `chrome://extensions`.
+
+Then enable **Developer mode** if needed and choose **Load unpacked** (first install) or **Reload** (update), and refresh your webpages. Chrome does not let a script click those buttons for you. Use `--check` / `-CheckOnly` to only compare the installed and latest versions, and `--version vX.Y.Z` / `-Version vX.Y.Z` to pin a release.
+
+**Ready-built download (manual, no Node.js required):**
 
 1. Open [Latest release](https://github.com/lsj5031/pi-accanto/releases/latest).
    Download **`pi-accanto-VERSION.zip`** and **`SHA256SUMS`** from its assets.
@@ -139,8 +163,10 @@ Each backup saves only the selected chat as a read-only archive, without setting
 or keys. It is not a full-profile rollback.
 Settings shows the installed version and an **Open latest release** link.
 Nothing checks for updates or downloads code in the background.
-Keep the installed folder where it is. To update a download, verify its checksum and extract the new
-extension ZIP into that same folder. For source installs, pull the latest source
+Keep the installed folder where it is. To update, re-run the installer script for your system — it
+downloads, verifies, and extracts the latest release into the same folder, keeping the previous
+version as `extension.backup` — then reload the extension and refresh your webpages. For a manual
+download install, verify its checksum and extract the new extension ZIP into that same folder. For source installs, pull the latest source
 and rebuild. Then reload the extension at `chrome://extensions` and refresh your
 webpages. Reenter session-only keys after reloading. Schemas may evolve;
 downgrades are unsupported. Keep a previous backup, not a promise of downgrade recovery.

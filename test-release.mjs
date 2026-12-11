@@ -13,9 +13,13 @@ const archiveName = `pi-accanto-${version}.zip`;
 test('offline release preparation verifies real ZIP, versions, notes and corruption', async () => {
   const root = await mkdtemp(resolve(tmpdir(), 'accanto-release-'));
   try {
-    for (const f of ['package.json', 'package-lock.json', 'manifest.json', 'CHANGELOG.md', 'artifacts']) await cp(resolve(f), resolve(root, f), { recursive: true });
+    for (const f of ['package.json', 'package-lock.json', 'manifest.json', 'CHANGELOG.md', 'scripts', 'artifacts']) await cp(resolve(f), resolve(root, f), { recursive: true });
     await assert.rejects(prepareRelease({ root, tag: 'v0.2.0' }), /versions/);
     await prepareRelease({ root, tag });
+    for (const installer of ['install-pi-accanto.ps1', 'install-pi-accanto.sh']) {
+      assert.equal(await readFile(resolve(root, 'artifacts', installer), 'utf8'), await readFile(resolve(root, 'scripts', installer), 'utf8'));
+    }
+    assert.match(await readFile(resolve(root, 'artifacts/SHA256SUMS'), 'utf8'), /install-pi-accanto\.ps1/);
     await prepareRelease({ root, tag, verify: true });
     const lockPath = resolve(root, 'package-lock.json');
     const lock = await readFile(lockPath, 'utf8');
@@ -81,7 +85,7 @@ else process.exit(2);
     const makeRun = async name => {
       const dir = resolve(root, name);
       await mkdir(resolve(dir, 'assets'), { recursive: true });
-      for (const file of [archiveName, 'SHA256SUMS', 'RELEASE_NOTES.md']) await cp(resolve('artifacts', file), resolve(dir, 'assets', file));
+      for (const file of [archiveName, 'SHA256SUMS', 'install-pi-accanto.ps1', 'install-pi-accanto.sh', 'RELEASE_NOTES.md']) await cp(resolve('artifacts', file), resolve(dir, 'assets', file));
       return dir;
     };
     // Preparation ensures this test does not depend on a previous CLI invocation.
@@ -90,7 +94,7 @@ else process.exit(2);
     run(await makeRun('first'));
     assert.equal(JSON.parse(await readFile(resolve(root, 'state.json'))).isDraft, false);
     const writes = await readFile(resolve(root, 'writes'), 'utf8');
-    assert.equal(writes, 'create\nupload\nupload\npublish\n');
+    assert.equal(writes, 'create\nupload\nupload\nupload\nupload\npublish\n');
     run(await makeRun('rerun'));
     assert.equal(await readFile(resolve(root, 'writes'), 'utf8'), writes);
     // A pre-existing draft with an unrelated file must not be published.

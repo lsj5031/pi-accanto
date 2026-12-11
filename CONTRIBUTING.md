@@ -43,12 +43,12 @@ fixture checks pass. Download and extract both the artifact wrapper and the
 extension ZIP before using Chrome's **Load unpacked**. The source manifest opens
 build instructions; the build removes that popup so the toolbar opens Accanto.
 This developer workflow does not publish releases. The separate tag-triggered
-release workflow publishes a directly installable ZIP and SHA256SUMS only after
+release workflow publishes a directly installable ZIP, SHA256SUMS, and the install-pi-accanto.ps1/.sh installers only after
 all required gates. There is no Chrome Web Store integration.
 
 For a release, follow [distribution verification and operator steps](docs/verification/distribution.md).
 `npm run release:prepare -- v0.4.0` validates versions and the actual packaged
-ZIP offline and writes checksums/release notes. Add `--verify` to check those
+ZIP offline, copies the installer scripts into artifacts, and writes checksums/release notes. Add `--verify` to check those
 files without writing. Release tooling requires Linux/macOS `zip` and `unzip`;
 the automated publisher runs on Linux. Never change the stable manifest key.
 Maintainers must protect `main`, `v*` tags, and the `release` environment. Only a

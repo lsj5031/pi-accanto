@@ -40,8 +40,9 @@ No tags, pushes, releases or merges were performed during implementation.
    serializes publication, and runs all listed gates before uploading verified
    assets. Test job permissions are read-only. Only the protected publish job has
    `contents: write`.
-5. Publication creates a draft, uploads the directly installable ZIP and
-   `SHA256SUMS`, downloads them again and checks bytes/hashes before publishing.
+5. Publication creates a draft, uploads the directly installable ZIP,
+   `SHA256SUMS`, and the `install-pi-accanto.ps1`/`install-pi-accanto.sh`
+   installers, downloads them again and checks bytes/hashes before publishing.
    Release notes come from the version's maintained changelog section. No
    `--clobber` is used. A rerun accepts existing byte-identical assets, completes
    missing assets only on a draft, and fails on differing immutable assets.
