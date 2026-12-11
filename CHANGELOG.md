@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.1
+
+- Page reads can now include the article's images. With **Page images** set to
+  Smart (the default) or All in Settings, `inspect_tab` returns Defuddle-
+  normalised Markdown plus labelled image blocks in page order for
+  image-capable models; icons, tracking pixels and duplicates are dropped,
+  capped at 10 images and 6 MiB per read. Off keeps text-only reads, and
+  Code Mode stays text-only.
+- **What the model sees** preview shows exactly the text and images a page
+  read sends, reusing the same cached normalisation.
+- Each model request re-reads the page fresh, and the embedded PDF viewer's
+  notice is kept in the page note.
+
 ## 0.5.0
 
 - Delete individual chats from **Your chats**, or clear all local chats, drafts,
