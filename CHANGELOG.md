@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.2
+
+- Install or update with the new `install-pi-accanto.ps1` (Windows) /
+  `install-pi-accanto.sh` (macOS/Linux) scripts shipped with each release:
+  they download the latest ZIP, verify `SHA256SUMS`, extract into a
+  permanent folder, and open `chrome://extensions`.
+- Page images hosted on other origins (for example X post photos) are now
+  actually attached: cross-origin fetches try without credentials first,
+  since credentialed requests are rejected for wildcard-CORS CDNs. The
+  **What the model sees** preview now reports unavailable images instead
+  of failing silently.
+
 ## 0.5.1
 
 - Page reads can now include the article's images. With **Page images** set to
