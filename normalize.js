@@ -215,7 +215,7 @@ export async function collectPage({ extract, collect, mode = 'smart', limits = D
     truncated,
   };
   if (mode === 'off') {
-    return { ...base, markdown, images: [], stats: { candidates: 0, attached: 0, omitted: 0, bytes: 0 } };
+    return { ...base, markdown, images: [], stats: { candidates: 0, attached: 0, omitted: 0, failed: 0, bytes: 0 } };
   }
   const plan = planImages(page.images, { baseUrl: page.url, mode, limits });
   const wanted = plan.filter(entry => entry.keep);
@@ -248,6 +248,7 @@ export async function collectPage({ extract, collect, mode = 'smart', limits = D
       candidates: plan.length,
       attached: images.length,
       omitted: entries.filter(entry => entry.placeholder === OMITTED).length,
+      failed: entries.filter(entry => entry.keep && !entry.data && entry.placeholder !== OMITTED).length,
       bytes: totalBytes(images),
     },
   };

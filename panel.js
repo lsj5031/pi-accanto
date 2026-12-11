@@ -1416,7 +1416,7 @@ async function start() {
       $('page-preview-state').textContent = page.mode === 'off' ? ' · text only' : ` · ${page.stats.attached} of ${page.stats.candidates} images`;
       $('page-preview-note').textContent = !imageInput
         ? 'This model does not accept images, so the request carries page text only.'
-        : `${page.markdown.length} characters${page.truncated ? ' (truncated)' : ''}${page.stats.omitted ? ` · ${page.stats.omitted} image(s) omitted` : ''}. Images are resized to ${pageLimits.maxEdge} px and follow their placeholder order.`;
+        : `${page.markdown.length} characters${page.truncated ? ' (truncated)' : ''}${page.stats.omitted ? ` · ${page.stats.omitted} image(s) omitted` : ''}${page.stats.failed ? ` · ${page.stats.failed} image(s) unavailable` : ''}. Images are resized to ${pageLimits.maxEdge} px and follow their placeholder order.`;
       $('page-preview-text').textContent = page.markdown;
       $('page-preview-images').replaceChildren(...page.images.map((image) => {
         const figure = document.createElement('figure');

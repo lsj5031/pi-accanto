@@ -133,12 +133,30 @@ async function encodeImage(blob, limits) {
 }
 
 async function fetchImage(job, limits) {
-  const response = await fetch(job.url, {
-    credentials: 'include',
-    referrerPolicy: 'no-referrer',
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  // Public CDNs answer Access-Control-Allow-Origin: * , which browsers
+  // reject for credentialed requests. Same-origin images keep cookies;
+  // cross-origin images try without credentials first, then with them for
+  // cookie-gated hosts that send proper CORS headers.
+  let sameOrigin = false;
+  try { sameOrigin = new URL(job.url).origin === location.origin; } catch { sameOrigin = false; }
+  const credentialModes = sameOrigin ? ['include'] : ['omit', 'include'];
+  let response;
+  let lastError;
+  for (const credentials of credentialModes) {
+    try {
+      response = await fetch(job.url, {
+        credentials,
+        referrerPolicy: 'no-referrer',
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      break;
+    } catch (error) {
+      lastError = error;
+      response = undefined;
+    }
+  }
+  if (!response) throw lastError;
   const type = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
   if (!type.startsWith('image/') || type === 'image/svg+xml') throw new Error('Not a raster image.');
   const blob = await response.blob();

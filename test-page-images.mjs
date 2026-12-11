@@ -59,6 +59,8 @@ const article = `<!doctype html><html><head><title>Image fixture</title></head><
   <p>${filler}</p>
   <img data-src="/lazy.png" alt="Lazy photo" width="300" height="200">
   <p>${filler}</p>
+  <img src="__CDN__/cdn.png" alt="CDN photo" width="800" height="600">
+  <p>${filler}</p>
   <img src="/tiny.png" width="1" height="1" alt="tracking">
   <img src="/icon.svg" alt="icon">
   <img src="/small.png" width="40" height="40" alt="small">
@@ -67,10 +69,24 @@ const article = `<!doctype html><html><head><title>Image fixture</title></head><
 </article></body></html>`;
 
 test('Defuddle extraction and image collection run in one page pipeline', { timeout: 60000 }, async () => {
+  // Cross-origin CDN with a wildcard CORS grant: credentialed fetches are
+  // rejected by browsers, uncredentialed ones succeed (the pbs.twimg.com pattern).
+  const cdnServer = createServer((request, response) => {
+    if (request.url === '/cdn.png') {
+      response.setHeader('Content-Type', 'image/png');
+      response.setHeader('Access-Control-Allow-Origin', '*');
+      response.end(png(800, 600, [90, 200, 60]));
+    } else {
+      response.statusCode = 404;
+      response.end();
+    }
+  });
+  await new Promise((done) => cdnServer.listen(0, '127.0.0.1', done));
+  const cdnOrigin = `http://localhost:${cdnServer.address().port}`;
   const server = createServer((request, response) => {
     if (request.url === '/article') {
       response.setHeader('Content-Type', 'text/html; charset=utf-8');
-      response.end(article);
+      response.end(article.replaceAll('__CDN__', cdnOrigin));
     } else if (request.url === '/photo.png') {
       response.setHeader('Content-Type', 'image/png');
       response.end(png(1600, 1000, [40, 90, 200]));
@@ -111,13 +127,16 @@ test('Defuddle extraction and image collection run in one page pipeline', { time
     assert.ok(smart.markdown.includes('![') === false, 'markdown should not keep remote image URLs');
     assert.match(smart.markdown, /\[\[img:1\]\]/);
     assert.match(smart.markdown, /\[\[img:2\]\]/);
+    assert.match(smart.markdown, /\[\[img:3\]\]/);
     // 1600px hero and 1600px duplicate are one image; the lazy image is the second.
-    assert.equal(smart.images.length, 2);
-    assert.deepEqual(smart.images.map(image => image.order), [1, 2]);
+    assert.equal(smart.images.length, 3);
+    assert.deepEqual(smart.images.map(image => image.order), [1, 2, 3]);
     assert.equal(smart.images[0].mimeType, 'image/webp');
     assert.equal(smart.images[0].width, 1024);
     assert.equal(smart.images[0].height, 640);
     assert.equal(smart.images[1].alt, 'Lazy photo');
+    assert.equal(smart.images[2].alt, 'CDN photo');
+    assert.equal(smart.stats.failed, 0);
     assert.ok(smart.images.every(image => image.data.length > 100));
 
     const capped = await run('smart', { ...DEFAULT_IMAGE_LIMITS, maxCount: 1 });
@@ -133,5 +152,6 @@ test('Defuddle extraction and image collection run in one page pipeline', { time
   } finally {
     await browser.close();
     await new Promise((done) => server.close(done));
+    await new Promise((done) => cdnServer.close(done));
   }
 });
