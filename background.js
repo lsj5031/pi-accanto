@@ -60,7 +60,7 @@ chrome.commands.onCommand.addListener((command, tab) => { void handleCommand(com
 
 async function handleCommand(command, tab) {
   const action = { 'enlarge-chat': 'enlarge', 'open-chat-tab': 'tab' }[command];
-  if (!action) return;
+  if (!action || (chrome.sidebarAction && action === 'enlarge')) return;
   if (!tab) [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab || tab.url?.startsWith(chrome.runtime.getURL('panel.html'))) return;
   if (/^https?:/.test(tab.url || '') && !/\.pdf(?:[?#]|$)/i.test(tab.url)) await openCompanion(tab, action);
@@ -68,13 +68,26 @@ async function handleCommand(command, tab) {
 }
 
 function openAccanto(tab) {
-  if (/^https?:/.test(tab.url || '') && !/\.pdf(?:[?#]|$)/i.test(tab.url)) void openCompanion(tab);
+  if (chrome.sidebarAction) {
+    // Firefox requires opening the sidebar within the toolbar's user gesture.
+    void chrome.sidebarAction.open();
+  } else if (/^https?:/.test(tab.url || '') && !/\.pdf(?:[?#]|$)/i.test(tab.url)) void openCompanion(tab);
   else void openAgentTab(/^(https?:|file:)/.test(tab.url || '') ? tab.id : undefined);
 }
 
 function openAgentTab(tabId, handoff = false) {
   const context = Number.isInteger(tabId) ? `tab=${tabId}` : 'web=1';
   return chrome.tabs.create({ url: chrome.runtime.getURL(`panel.html?${context}${handoff ? '#continue' : ''}`), active: !handoff });
+}
+
+async function openAgentWindow(tab) {
+  const host = await chrome.windows.get(tab.windowId);
+  const width = 420;
+  const height = Math.min(740, Math.max(320, host.height - 80));
+  await chrome.windows.create({
+    url: chrome.runtime.getURL(`panel.html?tab=${tab.id}`), type: 'popup', width, height,
+    left: host.left + Math.max(0, host.width - width - 24), top: host.top + 56,
+  });
 }
 
 async function openCompanion(tab, action) {
@@ -229,8 +242,6 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     };
     challenges.get(challenge).confirm = confirm;
     void chrome.tabs.sendMessage(sender.tab.id, { type: 'companion-challenge', challenge }, { frameId: 0 }).then(result => {
-      // Firefox can identify the exact retained frame without privileged
-      // postMessage source semantics. Never accept a tab/frame/URL substitute.
       if (result?.documentId === sender.documentId) return confirm();
     })
       .catch(() => finish({ error: 'Companion unavailable. Open Accanto from the toolbar.' }));
@@ -246,6 +257,14 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     openAgentTab(sender.tab.id, true).then(() => reply({ ok: true }), error => reply({ error: error.message }));
     return true;
   }
+  if (message.type === 'companion-window') {
+    if (!chrome.sidebarAction || sender.frameId !== 0 || !Number.isInteger(sender.tab?.id) || !validDocumentId(sender.documentId) || !/^https?:/.test(sender.url || '')) {
+      reply({ error: 'This window is not an authorized Accanto launcher.' });
+      return;
+    }
+    openAgentWindow(sender.tab).then(() => reply({ ok: true }), error => reply({ error: error.message }));
+    return true;
+  }
   if (message.type === 'conversation-remove') {
     updates = updates.then(async () => {
       if (!await trustedPanel(sender)) throw new Error('This window is not an authorized Accanto panel.');
@@ -259,16 +278,6 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     });
     updates.then(reply, error => reply({ error: error.message }));
     updates = updates.catch(() => {});
-    return true;
-  }
-  if (['companion-open-panel', 'companion-fallback-ready', 'companion-fallback-close'].includes(message.type)) {
-    void (async () => {
-      await updates;
-      if (!isCompanion(sender) || !await trustedPanel(sender)) throw new Error('This window is not an authorized Accanto panel.');
-      if (message.type === 'companion-open-panel') await openAgentTab(sender.tab.id);
-      else await chrome.tabs.sendMessage(sender.tab.id, { type: message.type === 'companion-fallback-close' ? 'companion-close' : 'companion-ready' }, { frameId: 0 });
-      return { ok: true };
-    })().then(reply, error => reply({ error: error.message }));
     return true;
   }
   if (message.type !== 'conversation') return;

@@ -1,9 +1,14 @@
-// This script runs in Chrome's isolated world. The page never receives model
+// This script runs in the browser's isolated world. The page never receives model
 // keys, conversation messages, or an API that can invoke agent tools.
 (() => {
   if (globalThis.accantoCompanion || !/^https?:$/.test(location.protocol) || document.contentType !== 'text/html') return;
   globalThis.accantoCompanion = true;
   const origin = location.origin;
+  const firefox = Boolean(chrome.runtime.getManifest().browser_specific_settings?.gecko);
+  if (firefox) {
+    // An extension update can leave the previous content script's UI in the page.
+    for (const previous of document.documentElement.querySelectorAll(':scope > [data-accanto-companion]')) previous.remove();
+  }
   const extensionOrigin = new URL(chrome.runtime.getURL('/')).origin;
   const host = document.createElement('div');
   host.setAttribute('data-accanto-companion', '');
@@ -44,7 +49,7 @@
   </style>
   <button class="launcher" aria-label="Open Accanto" aria-expanded="false" title="Accanto · Right-click for options"><span class="face" aria-hidden="true"></span></button>
   <button class="close" data-action="hide" aria-label="Hide Accanto on this site" title="Hide on this site"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 6 8 8M14 6l-8 8"/></svg></button>
-  <div class="menu" hidden><button data-action="tab">Open in a tab</button><button data-action="hide">Hide on this site</button></div>
+  <div class="menu" hidden><p role="status" hidden>Could not open the chat window. Use the Accanto toolbar button to try again.</p><button data-action="tab">Open in a tab</button><button data-action="hide">Hide on this site</button></div>
   <section class="window" data-closed="true" aria-label="Accanto companion" inert hidden>
     <button class="grip" aria-label="Move Accanto. Drag or use arrow keys." title="Drag to move"></button>
     <div class="fallback" hidden><p>This page could not open the companion. Continue in an Accanto tab.</p><button data-action="tab">Open in a tab</button></div>
@@ -109,8 +114,6 @@
   const hiddenChanged = (changes, area) => { if (area === 'local' && changes.companionHiddenSites?.newValue?.includes(origin)) remove(); };
   const receive = (message, sender, reply) => {
     if (sender.id !== chrome.runtime.id) return;
-    if (message.type === 'companion-ready') { clearTimeout(timer); shadow.querySelector('.fallback').hidden = true; }
-    if (message.type === 'companion-close') minimize();
     if (message.type === 'companion-challenge' && frame?.contentWindow) {
       if (typeof chrome.runtime.getDocumentId === 'function') {
         Promise.resolve(chrome.runtime.getDocumentId(frame)).then(documentId => reply({ documentId }), () => reply({ ok: false }));
@@ -124,6 +127,7 @@
         openTab().then(() => reply({ ok: true }), () => reply({ ok: false }));
         return true;
       }
+      if (firefox) return;
       show();
       if (message.action === 'enlarge') enlarge();
       reply({ ok: true });
@@ -165,7 +169,20 @@
       timer = setTimeout(() => { shadow.querySelector('.fallback').hidden = false; }, 6500);
     } else frame.contentWindow.focus();
   };
-  launcher.addEventListener('click', show);
+  if (firefox) launcher.removeAttribute('aria-expanded');
+  launcher.addEventListener('click', async event => {
+    if (!firefox) { show(); return; }
+    if (!event.isTrusted) return;
+    const error = menu.querySelector('[role=status]');
+    menu.hidden = error.hidden = true;
+    launcher.disabled = true;
+    try {
+      const result = await chrome.runtime.sendMessage({ type: 'companion-window' });
+      if (!result?.ok) throw new Error(result?.error);
+    } catch {
+      menu.hidden = error.hidden = false;
+    } finally { launcher.disabled = false; }
+  });
   launcher.addEventListener('contextmenu', event => { event.preventDefault(); menu.hidden = !menu.hidden; if (!menu.hidden) menu.querySelector('button:not(:disabled)').focus(); });
   const openTab = async () => {
     if (menu.querySelector('[data-action=tab]').disabled) return;

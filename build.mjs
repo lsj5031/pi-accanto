@@ -35,6 +35,9 @@ delete manifest.action.default_popup;
 if (firefox) {
   delete manifest.key;
   manifest.background = { scripts: ['background.js'], type: 'module' };
+  manifest.sidebar_action = { default_title: 'Pi Accanto', default_panel: 'panel.html', default_icon: manifest.icons, open_at_install: false };
+  delete manifest.web_accessible_resources;
+  delete manifest.commands['enlarge-chat'];
   manifest.incognito = 'not_allowed';
   manifest.browser_specific_settings = { gecko: {
     id: 'pi-accanto@lsj5031.github.io',

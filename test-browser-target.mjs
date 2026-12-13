@@ -37,7 +37,9 @@ test('browser builds preserve Chrome identity and Firefox security/assets at ZIP
   assert.equal(firefox.browser_specific_settings.gecko.id, 'pi-accanto@lsj5031.github.io');
   assert.equal(firefox.browser_specific_settings.gecko.strict_min_version, '153.0');
   assert.deepEqual(firefox.browser_specific_settings.gecko.data_collection_permissions.required, ['websiteContent', 'browsingActivity', 'searchTerms', 'personalCommunications', 'authenticationInfo']);
-  for (const key of ['permissions', 'host_permissions', 'optional_host_permissions', 'content_security_policy', 'web_accessible_resources']) assert.deepEqual(firefox[key], chrome[key]);
+  assert.equal(firefox.web_accessible_resources, undefined);
+  assert.equal(firefox.sidebar_action.default_panel, 'panel.html');
+  for (const key of ['permissions', 'host_permissions', 'optional_host_permissions', 'content_security_policy']) assert.deepEqual(firefox[key], chrome[key]);
   const scratch = await mkdtemp(resolve(tmpdir(), 'accanto-target-'));
   try {
     extract(resolve(root, `artifacts/pi-accanto-${source.version}-firefox.zip`), scratch);

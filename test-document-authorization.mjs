@@ -96,20 +96,22 @@ test('navigation and host removal revoke documents, including outstanding challe
   assert.deepEqual(fixture.store.companionDocuments, {});
 });
 
-test('opening the Firefox fallback panel requires exact authorization', async () => {
+test('opening a Firefox chat window requires the browser identity of a top-level web document', async () => {
   const fixture = await setup();
-  const request = { type: 'companion-open-panel' };
+  const request = { type: 'companion-window' };
+  fixture.chrome.sidebarAction = {};
+  const source = { ...fixture.sender, frameId: 0, url: 'https://fixture.test/', tab: { id: 7, windowId: 9 } };
   assert.match((await fixture.message(request)).error, /not an authorized/);
-  assert.match((await fixture.message(request, { ...fixture.sender, frameId: 0, url: 'https://fixture.test/' })).error, /not an authorized/);
-  fixture.host({ documentId: 'document-A' });
-  await fixture.message({ type: 'companion-authorize' });
+  assert.match((await fixture.message(request, { ...source, documentId: undefined })).error, /not an authorized/);
+  assert.match((await fixture.message(request, { ...source, frameId: 2 })).error, /not an authorized/);
   const opened = [];
-  fixture.chrome.tabs.create = async options => { opened.push(structuredClone(options)); };
-  assert.deepEqual(await fixture.message(request), { ok: true });
-  assert.deepEqual(opened, [{ url: 'moz-extension://fixture/panel.html?tab=7', active: true }]);
-  fixture.chrome.tabs.onRemoved.listeners[0](7);
-  await tick();
-  assert.match((await fixture.message(request)).error, /not an authorized/);
+  fixture.chrome.windows = {
+    get: async id => { assert.equal(id, 9); return { left: 0, top: 0, height: 900, width: 1200 }; },
+    create: async options => { opened.push(structuredClone(options)); },
+  };
+  assert.deepEqual(await fixture.message(request, source), { ok: true });
+  assert.equal(opened[0].url, 'moz-extension://fixture/panel.html?tab=7');
+  assert.equal(opened[0].type, 'popup');
 });
 
 test('same-document navigation revokes authorization and destroys the embedded runtime', async () => {

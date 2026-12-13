@@ -751,8 +751,13 @@ async function start() {
   };
   new MutationObserver(statusChanged).observe($('status'), { childList: true });
   const requestedTab = parameters.get('tab');
+  const panelTab = !embedded && !settingsOnly ? await chrome.tabs.getCurrent() : undefined;
+  // The Firefox sidebar has no tab of its own. Resolve the active tab in this
+  // window before asking the background to restore its conversation.
+  const [sidebarSource] = firefox && !panelTab && !embedded && requestedTab === null
+    ? await chrome.tabs.query({ active: true, currentWindow: true }) : [];
   const conversation = await navigator.locks.request('accanto-portable-operation', { mode: 'shared' }, () => conversationRequest({
-    tabId: requestedTab !== null ? Number(requestedTab) : undefined,
+    tabId: requestedTab !== null ? Number(requestedTab) : sidebarSource?.id,
     id: parameters.get('conversation') || undefined,
   }));
   conversationId = conversation.id;
@@ -875,10 +880,9 @@ async function start() {
     } catch (error) { $('status').textContent = `Could not move this chat: ${error.message}`; }
   });
   $('open-persistent-chat').addEventListener('click', () => $('open-conversation').click());
-  if (!embedded && !settingsOnly) {
-    const currentTab = await chrome.tabs.getCurrent();
+  if (panelTab) {
     chrome.commands.onCommand.addListener((command, tab) => {
-      if (command === 'open-chat-tab' && tab?.id === currentTab.id) $('open-conversation').click();
+      if (command === 'open-chat-tab' && tab?.id === panelTab.id) $('open-conversation').click();
     });
   }
   const { mode = 'live', modelConnection, pageImages = 'smart' } = await chrome.storage.local.get(['mode', 'modelConnection', 'pageImages']);

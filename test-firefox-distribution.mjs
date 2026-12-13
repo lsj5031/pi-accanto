@@ -44,7 +44,8 @@ test('unsigned Firefox download preserves the built runtime and security boundar
     assert.equal(built.action.default_popup, undefined, 'Shipping toolbar must start the real background flow');
     assert.deepEqual(built.permissions, source.permissions);
     assert.deepEqual(built.optional_host_permissions, source.optional_host_permissions);
-    assert.deepEqual(built.web_accessible_resources, source.web_accessible_resources);
+    assert.equal(built.web_accessible_resources, undefined, 'Firefox does not expose a panel to websites');
+    assert.equal(built.sidebar_action.default_panel, 'panel.html');
     assert.deepEqual(built.content_security_policy, source.content_security_policy, 'Port must not weaken CSP for tests or Wasm');
     for (const file of [
       ...built.background.scripts, 'panel.html', 'panel.js', 'companion.html',
