@@ -56,8 +56,8 @@ jobs:
           retention-days: 7
 
   # The unit suites only prove the Firefox branches exist. This job runs the same
-  # packages in a real Firefox, which is where the gesture, document-identity and
-  # iframe-isolation behaviour actually gets exercised.
+  # packages in a real Firefox, which is where the gesture, source binding and
+  # extension-view isolation actually gets exercised.
   firefox:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -73,15 +73,13 @@ jobs:
         id: browser
         uses: browser-actions/setup-firefox@v1
       - name: Install geckodriver
-        id: driver
-        uses: browser-actions/setup-geckodriver@latest
+        uses: browser-actions/setup-geckodriver@78df1e66d20b8af6da82099a570868d171e5ad18 # latest
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
       - run: npm run package:firefox
       - name: Qualify the packaged build in Firefox
         env:
           ACCANTO_FIREFOX_BINARY: ${{ steps.browser.outputs.firefox-path }}
-          ACCANTO_GECKODRIVER: ${{ steps.driver.outputs.geckodriver-path }}
           ACCANTO_ARTIFACT_DIR: ${{ runner.temp }}/firefox-evidence
         run: npm run test:firefox
       - uses: actions/upload-artifact@v4

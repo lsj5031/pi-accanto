@@ -1,12 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
-- Experimental Firefox desktop 153+ build and unsigned temporary-install package,
-  with separate Gecko identity and unchanged Chrome artifacts.
-- Firefox uses an authenticated companion-to-tab fallback. Full embedded chat is
-  blocked by Firefox iframe API/storage isolation; native PDF tabs require explicit
-  PDF-file attachment. Neither signed distribution nor ESR support is qualified.
+- Experimental Firefox desktop 153+ support ships as an unsigned XPI alongside
+  the Chrome ZIP. Use Developer Edition or Nightly for persistent installation
+  in a profile that allows unsigned add-ons.
+- Firefox opens the full chat in its native sidebar from the toolbar. The website
+  companion opens the full chat in a compact window. Firefox's native PDF viewer
+  requires explicit PDF-file attachment. Signed distribution and ESR support remain
+  unqualified.
 - Fail-closed document identity/injection checks, companion navigation revocation,
   Firefox shortcut settings and gesture-safe service-permission restoration.
 

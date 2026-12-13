@@ -6,6 +6,13 @@ identity APIs. Missing document IDs still fail closed on newer browsers.
 Android and private browsing are excluded. Firefox 158.0.1 was available locally;
 that is not evidence for the latest stable or current ESR.
 
+## Install from a release
+
+GitHub Releases includes an unsigned `pi-accanto-VERSION-firefox.xpi` and its
+SHA-256 checksum. Use a Mozilla-signed XPI for persistent installation in
+regular Firefox. Developer Edition and Nightly support persistent unsigned
+installation in profiles configured to allow it. [Installation steps](../../README.md#firefox-desktop)
+
 ## Build and temporarily install
 
 Use Node.js 22+ and the locked dependencies. From the checkout:
@@ -27,41 +34,26 @@ Both include local QuickJS/PDF workers, decoder assets and license notices.
 3. Choose **Load Temporary Add-on**, then choose **manifest.json** inside
    `dist-firefox/`, or inside the extracted Firefox ZIP. Do not choose the source
    checkout's Chrome manifest or the Chrome ZIP.
-4. Open a normal HTTP(S) webpage and click Accanto's toolbar action. On granted
-   sites its companion launcher can appear automatically. The Firefox companion
-   explains its limitation and offers **Open in a tab**.
+4. Open a normal HTTP(S) webpage and click Accanto's toolbar action to open the
+   full chat in Firefox's sidebar. On granted sites the website companion can
+   appear automatically. Click it to open chat in a compact window.
 
 The temporary extension disappears when Firefox restarts. Do not rely on temporary
 installation as durable storage or recovery. Back up test chats before removing
 or replacing it. After rebuilding, choose **Reload** in `about:debugging`, refresh
 host tabs and reenter session-only keys. Stop active work before reloads.
 
-Ordinary persistent installation requires a **Mozilla-signed XPI**, including
-self-distribution. A ZIP or renamed unsigned XPI is not a signed install. There
-are no signature-bypass steps here.
+## How the Firefox companion opens chat
 
-## Why the Firefox companion opens a tab
+The Firefox toolbar opens the native sidebar. On sites you allow, the floating
+companion opens a compact window bound to the page you clicked from. Right-click
+the companion to choose **Open in a tab** or **Hide on this site**.
 
-Observed in Firefox 158.0.1, the public companion iframe exposes a restricted
-content-context API surface: `tabs`, `scripting`, `permissions`, `commands`,
-`windows` and `storage.session` are unavailable. A temporary API bridge proved
-the more serious problem: iframe IndexedDB, Web Locks and BroadcastChannel did
-not share the standalone panel's ownership domain. Two runtimes could acquire
-the same conversation independently. A nested private extension iframe did not
-restore privileged APIs.
-
-The bridge was removed. The Firefox frame **does not import panel/agent code or
-open conversation storage**. It authenticates its exact browser-issued document
-against the isolated host's retained iframe, then offers a narrowly scoped
-background action to open the source tab's standalone panel. Rogue public frames
-cannot use that action. Chrome retains its existing full embedded companion.
-Navigation, reload, removal and permission loss revoke companion authorization;
-BFCache restoration creates a fresh launcher rather than resuming the old frame.
-
-Full embedded Firefox chat, shared iframe/standalone ownership and clipboard
-parity remain blocked. Solving them needs a separately designed and reviewed
-execution/storage architecture, not a relaxed document check or a second store
-presented as the same conversation.
+Firefox requires the toolbar gesture to open its native sidebar. Its embedded
+extension frames also have restricted APIs and separate IndexedDB, Web Locks
+and BroadcastChannel state. The Firefox build keeps its chat in private
+extension views, where the sidebar, compact window and tabs share one store and
+one conversation owner.
 
 ## Automated qualification
 
@@ -73,16 +65,15 @@ profiles and the actual `dist-firefox/`, never a patched test bundle.
 See [contributor instructions](../../CONTRIBUTING.md#experimental-firefox-build)
 for executable overrides.
 
-The security and fallback suites check the authorized launcher, no embedded
-conversation database/lock/agent import, source-bound standalone opening,
-rogue broker/action rejection, stale document targeting, navigation/reload
-cleanup and removal of a live permission grant. Exclusive ownership is tested
-between standalone tabs, not between an iframe and a tab. Separate suites cover
-local synthetic streaming, selected PDF bytes, Wasm/Stop/timeout and inert
-portable backup import. Optional permissions are granted through isolated
-browser test privileges, not native permission dialogs. CI's `fixtures` job
-validates the Firefox package and its `firefox` job installs a real Firefox and
-geckodriver to run these suites.
+The browser tests click the toolbar and the floating companion, verify that
+both open chat and read their source tab, and check conversation ownership
+between extension windows. Security checks cover private extension views, stale
+document targeting and live permission revocation. Separate suites cover local
+synthetic streaming, selected PDF bytes, Wasm, Stop, timeouts and inert portable
+backup import. Optional permissions are granted through isolated browser test
+privileges. CI validates the Firefox ZIP and runs these suites in Firefox. The release
+workflow repeats those checks and publishes the verified package as an unsigned
+XPI with its SHA-256 checksum.
 
 ## A keyless local check
 
@@ -91,7 +82,7 @@ No API key, AI service or internet connection is needed for scripted checks.
 1. Serve a local fixture with your normal local HTTP server. For example, from
    this checkout run `python3 -m http.server 8765 --bind 127.0.0.1`, then open
    `http://127.0.0.1:8765/docs/examples/code-mode-invoice.html`.
-2. Click Accanto in the toolbar, then **Open in a tab** in its companion.
+2. Click Accanto in the toolbar to open the sidebar.
    In Settings, expand **Developer tools**, choose **Offline scripted check**
    and click **Connect**. This mode uses deterministic tool calls, not a model.
 3. If page access is missing, choose **Allow this site** in the Accanto panel.
@@ -141,8 +132,7 @@ sends its scoped key to the configured endpoint even for the catalog check.
 - Open the keyboard-shortcut help. **Customize shortcuts** uses Firefox's
   shortcut settings, not `chrome://extensions/shortcuts`. Check actual
   assignments and conflicts. The default toolbar shortcut is Alt+Shift+Q;
-  Alt+Shift+S opens the page chat in a tab. Enlarge/restore only affects the
-  Firefox fallback container, not an embedded chat. Native OS shortcut delivery,
+  Alt+Shift+S opens the page chat in a tab. Native OS shortcut delivery,
   clipboard and chooser/dialog acceptance need separate visible-browser checks.
 
 ## Data, identity and release gates

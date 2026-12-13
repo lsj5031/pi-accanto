@@ -3,14 +3,17 @@
 **A little help, right beside what you're reading.**
 
 Ask about a page, make sense of a PDF, check a total or research a question.
-Accanto lives in a small floating window in Chrome. When you're done, it tucks
-back into a quiet little companion in the corner. *Accanto* means “beside” in Italian.
+Accanto opens beside the page in Chrome and Firefox. In Chrome it tucks into a
+small companion in the corner. In Firefox the toolbar opens a sidebar, and the
+companion opens a compact window. *Accanto* means "beside" in Italian.
 
 [Get started](#get-started) · [Everyday use](#make-yourself-at-home) · [Web search](#search-the-web) · [Privacy](PRIVACY.md)
 
 [![Build and fixture tests](https://github.com/lsj5031/pi-accanto/actions/workflows/ci.yml/badge.svg)](https://github.com/lsj5031/pi-accanto/actions/workflows/ci.yml)
 
 ## Install
+
+### Chrome
 
 Fastest: run the installer for your system. It downloads the [latest release](https://github.com/lsj5031/pi-accanto/releases/latest), verifies `SHA256SUMS`, extracts the extension into a permanent folder, and opens `chrome://extensions` — then choose **Load unpacked** (first time) or **Reload** (updates). Download and inspect the script first; do not pipe it straight into a shell:
 
@@ -26,6 +29,26 @@ chmod +x install-pi-accanto.sh
 ```
 
 Prefer manual steps? Download **`pi-accanto-VERSION.zip`**, extract it, then open `chrome://extensions`, enable **Developer mode**, and choose **Load unpacked**. Full steps: [Get started](#get-started).
+
+### Firefox desktop
+
+The experimental Firefox build requires **Firefox 153 or later**. Download the
+unsigned **`pi-accanto-VERSION-firefox.xpi`** and **`SHA256SUMS`** from the
+[latest release](https://github.com/lsj5031/pi-accanto/releases/latest). Compare
+the XPI’s SHA-256 hash with its entry in `SHA256SUMS`.
+
+- **Developer Edition or Nightly** can keep Accanto across restarts. In a
+  profile that allows unsigned add-ons, open `about:addons`, choose **Tools
+  for all add-ons → Install Add-on From File…**, select the XPI, and confirm.
+  Use the same steps to update.
+- **Regular Firefox** can load the XPI for the current session. Open
+  `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on…**,
+  and select the XPI. Firefox removes temporary add-ons at restart.
+
+Open a webpage and click **Pi Accanto** in the toolbar to open the sidebar. On
+sites you allow, the floating button opens the full chat in a compact window.
+To read a PDF from Firefox's native viewer, attach the PDF file in chat.
+[Firefox build and verification notes](docs/verification/firefox.md)
 
 ## See it in action
 
@@ -96,21 +119,12 @@ See [privacy and deletion details](PRIVACY.md).
 
 ## Get started
 
-An **experimental Firefox desktop 153+ build** is also available from source.
-It uses a standalone Accanto tab: the website companion offers **Open in a tab**
-instead of running an embedded agent. Firefox's native PDF viewer is not readable;
-attach the PDF file explicitly. See [Firefox installation and test steps](docs/verification/firefox.md).
-This is not a signed Firefox release or an ESR-qualification claim.
-
-For the Chrome instructions below, you'll need **Chrome** and an
-**AI provider's API key**. OpenAI, Anthropic, Google Gemini and OpenAI-compatible
+You'll need a supported browser and an **AI provider's API key**. OpenAI, Anthropic, Google Gemini and OpenAI-compatible
 servers are supported. Your provider may charge for use; a chat subscription
 doesn't include an API key.
 
-This is an early release installed as an unpacked extension, distributed through
-GitHub Releases, not the Chrome Web Store. Use a ready-built download when available, or build
-from source with **Node.js 22 or later**. No separate server or CLI runs while
-you use Accanto.
+GitHub Releases provides ready-built packages for both browsers. You can also
+build from source with **Node.js 22 or later**.
 
 ### 1. Install in Chrome
 
@@ -131,10 +145,10 @@ Then enable **Developer mode** if needed and choose **Load unpacked** (first ins
    Download **`pi-accanto-VERSION.zip`** and **`SHA256SUMS`** from its assets.
    Releases remain available until the repository owner removes them.
 2. Verify the ZIP checksum, then extract it once into a permanent folder.
-   On Linux use `sha256sum -c SHA256SUMS`; on macOS use
-   `shasum -a 256 -c SHA256SUMS`. On Windows use
-   `Get-FileHash .\pi-accanto-VERSION.zip -Algorithm SHA256` in PowerShell and
-   compare the complete hash with `SHA256SUMS`. Checksums detect corruption,
+   Run `sha256sum pi-accanto-VERSION.zip` on Linux,
+   `shasum -a 256 pi-accanto-VERSION.zip` on macOS, or
+   `Get-FileHash .\pi-accanto-VERSION.zip -Algorithm SHA256` in PowerShell.
+   Compare the complete hash with the ZIP’s entry in `SHA256SUMS`. Checksums detect corruption,
    not a compromised publisher.
 3. Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**,
    and select the extracted folder containing **`manifest.json`**.

@@ -148,15 +148,13 @@ The harness never downloads either executable. Override discovery with absolute
 `ACCANTO_FIREFOX_BINARY` and `ACCANTO_GECKODRIVER` paths if needed.
 Set `ACCANTO_ARTIFACT_DIR` to a temporary evidence directory outside the checkout.
 
-The Firefox browser gate includes `test-browser-fallback.mjs`: authenticated
-launcher-to-tab opening, no embedded conversation runtime, source binding,
-exclusive standalone ownership, rogue-frame rejection, navigation/reload
-revocation and native-PDF file guidance. The security suite separately checks
-actual permission removal, exact document targeting and unauthorized broker/
-fallback actions. Feature/PDF suites retain real Wasm, cancellation, attachment,
-portable backup and local transport coverage. These are not embedded-chat tests.
+The Firefox browser gate clicks the native toolbar and the floating launcher,
+checks source binding and shared chat ownership, and verifies native-PDF file
+guidance. The security suite checks live permission removal, stale document
+rejection, and that websites cannot load the chat panel. Feature/PDF suites retain real Wasm, cancellation, attachment,
+portable backup and local transport coverage.
 Optional grants use isolated browser test privileges; native dialog acceptance,
-toolbar/OS shortcut delivery and ESR remain unqualified. CI builds and
+OS shortcut delivery and ESR remain unqualified. CI builds and
 validates the unsigned Firefox ZIP in the `fixtures` job and runs the Firefox
 browser suites in the `firefox` job.
 
