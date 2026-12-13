@@ -1,6 +1,6 @@
 {
   "name": "pi-accanto",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "description": "An extension-only browser assistant with page evidence, web research and sandboxed Code Mode.",
   "license": "MIT",
   "engines": {
@@ -15,6 +15,11 @@
   "scripts": {
     "build": "node build.mjs",
     "package": "npm run build && node package-extension.mjs",
+    "build:firefox": "node build.mjs --browser=firefox",
+    "package:firefox": "npm run build:firefox && node package-extension.mjs --browser=firefox",
+    "test:firefox": "node --test --test-concurrency=1 test-firefox-smoke.mjs test-firefox-security.mjs test-browser-fallback.mjs test-firefox-features.mjs test-firefox-pdf.mjs",
+    "test:browser-target": "node --test test-browser-target.mjs test-main-document.mjs test-document-authorization.mjs",
+    "test:firefox:distribution": "node --test test-firefox-distribution.mjs",
     "test:distribution": "node --test test-distribution.mjs",
     "test:permissions": "node --test test-permissions.mjs",
     "test:panel-state": "node --test test-panel-state.mjs",
@@ -52,6 +57,7 @@
   "devDependencies": {
     "esbuild": "0.25.12",
     "playwright": "1.56.1",
+    "selenium-webdriver": "4.52.0",
     "tailwindcss": "4.3.1"
   }
 }

@@ -5,7 +5,7 @@ addEventListener('message', event => {
 });
 const authorization = await chrome.runtime.sendMessage({ type: 'companion-authorize' });
 if (authorization?.error || !Number.isInteger(authorization?.tabId)) {
-  document.body.replaceChildren(Object.assign(document.createElement('p'), { textContent: 'Open Accanto using its companion button, or Chrome’s toolbar.' }));
+  document.body.replaceChildren(Object.assign(document.createElement('p'), { textContent: 'Open Accanto using its companion button, or your browser’s toolbar.' }));
 } else {
   // Discard page-supplied query parameters: the actual sender tab is authoritative.
   history.replaceState(null, '', `companion.html?tab=${authorization.tabId}${location.hash === '#continue' ? '#continue' : ''}`);

@@ -109,6 +109,55 @@ tested lifecycle semantics and the explicit design-engineering critique.
 
 ## Opt-in integration checks
 
+### Experimental Firefox build
+
+The default build/package commands remain Chrome-only, with the same stable
+public key and ZIP name. Build Firefox separately:
+
+```sh
+npm ci
+node build.mjs --browser=firefox
+node package-extension.mjs --browser=firefox
+```
+
+These create `dist-firefox/` and
+`artifacts/pi-accanto-VERSION-firefox.zip`, an unsigned temporary-install package.
+Do not load the source manifest in Firefox. Read the
+[Firefox verification notes](docs/verification/firefox.md) for installation,
+keyless local checks, observed iframe isolation, PDF limits and signing gates.
+
+After building and packaging **both** targets, run the focused checks added for
+the port:
+
+```sh
+node --test test-browser-target.mjs test-document-authorization.mjs test-main-document.mjs test-permissions.mjs test-panel-state.mjs test-distribution.mjs
+```
+
+The browser-target checks require actual packages, rather than silently skipping
+missing outputs. The authorization checks drive production message handlers with
+controlled browser responses; they are not a substitute for real Firefox tests.
+Use disposable profiles and local synthetic endpoints for browser qualification.
+Do not run authenticated external-model checks or use personal browser profiles
+as part of the deterministic port gate.
+
+`npm run test:browser-target` runs the focused build, main-document and
+authorization unit suites. `npm run test:firefox:distribution` validates the
+Firefox ZIP, and `npm run test:firefox` qualifies the actual unmodified
+`dist-firefox/` using Selenium and an installed Firefox 153+ and geckodriver.
+The harness never downloads either executable. Override discovery with absolute
+`ACCANTO_FIREFOX_BINARY` and `ACCANTO_GECKODRIVER` paths if needed.
+Set `ACCANTO_ARTIFACT_DIR` to a temporary evidence directory outside the checkout.
+
+The Firefox browser gate clicks the native toolbar and the floating launcher,
+checks source binding and shared chat ownership, and verifies native-PDF file
+guidance. The security suite checks live permission removal, stale document
+rejection, and that websites cannot load the chat panel. Feature/PDF suites retain real Wasm, cancellation, attachment,
+portable backup and local transport coverage.
+Optional grants use isolated browser test privileges; native dialog acceptance,
+OS shortcut delivery and ESR remain unqualified. CI builds and
+validates the unsigned Firefox ZIP in the `fixtures` job and runs the Firefox
+browser suites in the `firefox` job.
+
 `npm run test:research:live` adds real provider requests and live-model scenarios.
 Provide `ACCANTO_MODEL_ENDPOINT` (OpenAI-compatible base URL),
 `ACCANTO_MODEL_ID` and `ACCANTO_MODEL_API_KEY` in your local process environment,

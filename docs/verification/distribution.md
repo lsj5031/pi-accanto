@@ -7,11 +7,9 @@ package, lock and manifest. The public manifest key and extension identity
 dependencies, updater service, executable download or store integration.
 No tags, pushes, releases or merges were performed during implementation.
 
-## Release operator, later and separately authorized
+## Release operator
 
-1. Review the feature branch and maintained `CHANGELOG.md`. Parent owns review,
-   feature-branch push and any subsequent publication decision. This task does
-   **not** authorize merging or publishing 0.3.0.
+1. Review the changes and the version’s section in `CHANGELOG.md`.
 2. Configure GitHub protections: reviewed/required-check changes on `main`;
    restrict creation, deletion and movement of `v*` tags to release operators;
    protect the `release` environment with trusted reviewers and permitted tags.
@@ -24,14 +22,17 @@ No tags, pushes, releases or merges were performed during implementation.
    ```sh
    npm ci
    npm run package
-   npm run release:prepare -- v0.3.0
+   npm run package:firefox
+   npm run test:firefox:distribution
+   npm run test:firefox
+   npm run release:prepare -- vVERSION
    npm run test:release
    npm run test:distribution
    npm run test:permissions
    npm run test:panel-state
    npm run test:identity
    npm run test:fixtures
-   npm run release:prepare -- v0.3.0 --verify
+   npm run release:prepare -- vVERSION --verify
    ```
 
 4. Only after separate publication authorization, create/push the matching
@@ -40,7 +41,7 @@ No tags, pushes, releases or merges were performed during implementation.
    serializes publication, and runs all listed gates before uploading verified
    assets. Test job permissions are read-only. Only the protected publish job has
    `contents: write`.
-5. Publication creates a draft, uploads the directly installable ZIP,
+5. Publication creates a draft, uploads the Chrome ZIP, unsigned Firefox XPI,
    `SHA256SUMS`, and the `install-pi-accanto.ps1`/`install-pi-accanto.sh`
    installers, downloads them again and checks bytes/hashes before publishing.
    Release notes come from the version's maintained changelog section. No
@@ -52,11 +53,10 @@ No tags, pushes, releases or merges were performed during implementation.
    never silently replace a published asset.
 
 GitHub hosting remains subject to repository retention/removal. The developer CI
-artifact route is preserved, including its extra wrapper ZIP and expiry. Releases
-have a single extension ZIP with `manifest.json` at root, not a nested artifact.
-Checksums detect corruption, not malicious publication. The workflow was inspected
-and locally tested through asset preparation and a synthetic `gh` adapter,
-**not executed on GitHub**.
+artifact route retains its extra wrapper ZIP and expiry. Both release packages
+have `manifest.json` at archive root.
+Checksums detect corruption, not malicious publication. The original workflow was locally tested through asset preparation and a
+synthetic `gh` adapter.
 
 ## Backup contract and schema
 

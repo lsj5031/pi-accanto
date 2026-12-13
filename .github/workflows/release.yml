@@ -24,6 +24,21 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run package
+      - run: npm run package:firefox
+      - run: npm run test:browser-target
+      - run: npm run test:firefox:distribution
+      - name: Install Firefox
+        id: browser
+        uses: browser-actions/setup-firefox@v1
+      - name: Install geckodriver
+        uses: browser-actions/setup-geckodriver@78df1e66d20b8af6da82099a570868d171e5ad18 # latest
+        with:
+          token: ${{ github.token }}
+      - name: Qualify Firefox in a real browser
+        env:
+          ACCANTO_FIREFOX_BINARY: ${{ steps.browser.outputs.firefox-path }}
+          ACCANTO_ARTIFACT_DIR: ${{ runner.temp }}/firefox-evidence
+        run: npm run test:firefox
       - run: npm run release:prepare -- "$GITHUB_REF_NAME"
       - run: npm run test:release
       - run: npm run test:distribution
@@ -39,6 +54,8 @@ jobs:
           name: verified-release
           path: |
             artifacts/pi-accanto-*.zip
+            !artifacts/pi-accanto-*-firefox.zip
+            artifacts/pi-accanto-*-firefox.xpi
             artifacts/SHA256SUMS
             artifacts/install-pi-accanto.ps1
             artifacts/install-pi-accanto.sh
@@ -48,7 +65,9 @@ jobs:
         if: failure()
         with:
           name: fixture-failure-evidence
-          path: test-results/
+          path: |
+            test-results/
+            ${{ runner.temp }}/firefox-evidence
           retention-days: 7
   publish:
     needs: verify
@@ -71,8 +90,10 @@ jobs:
           set -euo pipefail
           cd assets
           sha256sum --strict -c SHA256SUMS
-          test "$(find . -maxdepth 1 -name '*.zip' | wc -l)" -eq 1
           tag="$GITHUB_REF_NAME"
+          version="${tag#v}"
+          files=("pi-accanto-$version.zip" "pi-accanto-$version-firefox.xpi" SHA256SUMS install-pi-accanto.ps1 install-pi-accanto.sh)
+          for file in "${files[@]}"; do test -f "$file"; done
           if ! gh release view "$tag" --json isDraft > release.json; then
             gh release create "$tag" --verify-tag --draft --title "Pi Accanto $tag" --notes-file RELEASE_NOTES.md
           fi
@@ -81,14 +102,14 @@ jobs:
           gh release view "$tag" --json assets --jq '.assets[].name' > asset-names
           while IFS= read -r asset; do
             case "$asset" in
-              "pi-accanto-${tag#v}.zip"|SHA256SUMS|install-pi-accanto.ps1|install-pi-accanto.sh) ;;
+              "pi-accanto-$version.zip"|"pi-accanto-$version-firefox.xpi"|SHA256SUMS|install-pi-accanto.ps1|install-pi-accanto.sh) ;;
               *) echo "Unexpected release asset. Review the draft manually." >&2; exit 1 ;;
             esac
           done < asset-names
           mkdir remote
           gh release download "$tag" --dir remote || true
           draft="$(gh release view "$tag" --json isDraft --jq .isDraft)"
-          for file in pi-accanto-*.zip SHA256SUMS install-pi-accanto.ps1 install-pi-accanto.sh; do
+          for file in "${files[@]}"; do
             if test -f "remote/$file"; then
               cmp "$file" "remote/$file"
             else

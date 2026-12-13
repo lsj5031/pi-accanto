@@ -22,6 +22,10 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run package
+      - name: Build and validate unsigned Firefox package (no browser qualification)
+        run: |
+          npm run package:firefox
+          npm run test:firefox:distribution
       - run: npm run test:distribution
       - run: npm run test:release
       - run: npm run test:permissions
@@ -29,16 +33,58 @@ jobs:
       - run: npm run test:identity
       - run: npm run test:installers
       - run: npm run test:page-images
+      - run: npm run test:browser-target
       - name: Run complete fixtures, including attachments
         run: npm run test:fixtures
       - uses: actions/upload-artifact@v4
         with:
           name: extension-download
-          path: artifacts/pi-accanto-*.zip
+          path: |
+            artifacts/pi-accanto-*.zip
+            !artifacts/pi-accanto-*-firefox.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firefox-unsigned-download
+          path: artifacts/pi-accanto-*-firefox.zip
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: fixture-failure-evidence
           path: test-results/
+          retention-days: 7
+
+  # The unit suites only prove the Firefox branches exist. This job runs the same
+  # packages in a real Firefox, which is where the gesture, source binding and
+  # extension-view isolation actually gets exercised.
+  firefox:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Install Firefox
+        id: browser
+        uses: browser-actions/setup-firefox@v1
+      - name: Install geckodriver
+        uses: browser-actions/setup-geckodriver@78df1e66d20b8af6da82099a570868d171e5ad18 # latest
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - run: npm run package:firefox
+      - name: Qualify the packaged build in Firefox
+        env:
+          ACCANTO_FIREFOX_BINARY: ${{ steps.browser.outputs.firefox-path }}
+          ACCANTO_ARTIFACT_DIR: ${{ runner.temp }}/firefox-evidence
+        run: npm run test:firefox
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: firefox-failure-evidence
+          path: ${{ runner.temp }}/firefox-evidence
           retention-days: 7

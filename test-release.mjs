@@ -9,11 +9,15 @@ import { prepareRelease } from './release.mjs';
 const { version } = JSON.parse(await readFile(resolve('package.json'), 'utf8'));
 const tag = `v${version}`;
 const archiveName = `pi-accanto-${version}.zip`;
+const firefoxZipName = `pi-accanto-${version}-firefox.zip`;
+const firefoxName = `pi-accanto-${version}-firefox.xpi`;
 
 test('offline release preparation verifies real ZIP, versions, notes and corruption', async () => {
   const root = await mkdtemp(resolve(tmpdir(), 'accanto-release-'));
   try {
     for (const f of ['package.json', 'package-lock.json', 'manifest.json', 'CHANGELOG.md', 'scripts', 'artifacts']) await cp(resolve(f), resolve(root, f), { recursive: true });
+    await mkdir(resolve(root, 'dist-firefox'));
+    await cp(resolve('dist-firefox/manifest.json'), resolve(root, 'dist-firefox/manifest.json'));
     await assert.rejects(prepareRelease({ root, tag: 'v0.2.0' }), /versions/);
     await prepareRelease({ root, tag });
     for (const installer of ['install-pi-accanto.ps1', 'install-pi-accanto.sh']) {
@@ -21,6 +25,14 @@ test('offline release preparation verifies real ZIP, versions, notes and corrupt
     }
     assert.match(await readFile(resolve(root, 'artifacts/SHA256SUMS'), 'utf8'), /install-pi-accanto\.ps1/);
     await prepareRelease({ root, tag, verify: true });
+    const firefoxXpi = resolve(root, 'artifacts', firefoxName);
+    const firefoxBytes = await readFile(resolve(root, 'artifacts', firefoxZipName));
+    assert.deepEqual(await readFile(firefoxXpi), firefoxBytes);
+    const firefoxHash = createHash('sha256').update(firefoxBytes).digest('hex');
+    assert.ok((await readFile(resolve(root, 'artifacts/SHA256SUMS'), 'utf8')).includes(`${firefoxHash}  ${firefoxName}\n`));
+    await writeFile(firefoxXpi, 'corrupt');
+    await assert.rejects(prepareRelease({ root, tag, verify: true }), /Firefox XPI differs/);
+    await writeFile(firefoxXpi, firefoxBytes);
     const lockPath = resolve(root, 'package-lock.json');
     const lock = await readFile(lockPath, 'utf8');
     const wrong = JSON.parse(lock); wrong.packages[''].version = '0.2.0';
@@ -44,11 +56,13 @@ test('offline release preparation verifies real ZIP, versions, notes and corrupt
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 test('packaging the same build twice produces immutable identical bytes', async () => {
-  const archive = resolve('artifacts', archiveName);
-  const hash = async () => createHash('sha256').update(await readFile(archive)).digest('hex');
-  const before = await hash();
-  execFileSync(process.execPath, [resolve('package-extension.mjs')], { cwd: import.meta.dirname, stdio: 'pipe' });
-  assert.equal(await hash(), before);
+  for (const [name, target] of [[archiveName, 'chrome'], [firefoxZipName, 'firefox']]) {
+    const archive = resolve('artifacts', name);
+    const hash = async () => createHash('sha256').update(await readFile(archive)).digest('hex');
+    const before = await hash();
+    execFileSync(process.execPath, [resolve('package-extension.mjs'), `--browser=${target}`], { cwd: import.meta.dirname, stdio: 'pipe' });
+    assert.equal(await hash(), before);
+  }
 });
 test('publisher shell is idempotent and refuses changed or unexpected assets offline', async () => {
   const root = await mkdtemp(resolve(tmpdir(), 'accanto-publisher-'));
@@ -85,7 +99,7 @@ else process.exit(2);
     const makeRun = async name => {
       const dir = resolve(root, name);
       await mkdir(resolve(dir, 'assets'), { recursive: true });
-      for (const file of [archiveName, 'SHA256SUMS', 'install-pi-accanto.ps1', 'install-pi-accanto.sh', 'RELEASE_NOTES.md']) await cp(resolve('artifacts', file), resolve(dir, 'assets', file));
+      for (const file of [archiveName, firefoxName, 'SHA256SUMS', 'install-pi-accanto.ps1', 'install-pi-accanto.sh', 'RELEASE_NOTES.md']) await cp(resolve('artifacts', file), resolve(dir, 'assets', file));
       return dir;
     };
     // Preparation ensures this test does not depend on a previous CLI invocation.
@@ -94,7 +108,7 @@ else process.exit(2);
     run(await makeRun('first'));
     assert.equal(JSON.parse(await readFile(resolve(root, 'state.json'))).isDraft, false);
     const writes = await readFile(resolve(root, 'writes'), 'utf8');
-    assert.equal(writes, 'create\nupload\nupload\nupload\nupload\npublish\n');
+    assert.equal(writes, 'create\nupload\nupload\nupload\nupload\nupload\npublish\n');
     run(await makeRun('rerun'));
     assert.equal(await readFile(resolve(root, 'writes'), 'utf8'), writes);
     // A pre-existing draft with an unrelated file must not be published.
@@ -112,9 +126,9 @@ else process.exit(2);
     assert.equal(await readFile(remoteArchive, 'utf8'), 'corrupt remote');
     assert.equal(JSON.parse(await readFile(resolve(root, 'state.json'))).isDraft, true);
     assert.equal(await readFile(resolve(root, 'writes'), 'utf8'), writes);
-    // A rerun can safely complete a partial draft without reuploading the ZIP.
+    // A rerun can safely complete a partial draft without reuploading the browser packages.
     await cp(resolve('artifacts', archiveName), remoteArchive);
-    await rm(resolve(root, 'remote/SHA256SUMS'));
+    await rm(resolve(root, 'remote', firefoxName));
     run(await makeRun('partial'));
     assert.equal(await readFile(resolve(root, 'writes'), 'utf8'), `${writes}upload\npublish\n`);
     assert.equal(JSON.parse(await readFile(resolve(root, 'state.json'))).isDraft, false);
