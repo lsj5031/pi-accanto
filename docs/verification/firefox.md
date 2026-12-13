@@ -17,7 +17,7 @@ node package-extension.mjs --browser=firefox
 ```
 
 The output is `dist-firefox/` and
-`artifacts/pi-accanto-0.3.0-firefox.zip`. Default `node build.mjs` still builds
+`artifacts/pi-accanto-VERSION-firefox.zip`. Default `node build.mjs` still builds
 Chrome into `dist/`; default packaging still produces `pi-accanto-VERSION.zip`.
 Both include local QuickJS/PDF workers, decoder assets and license notices.
 
@@ -80,8 +80,9 @@ cleanup and removal of a live permission grant. Exclusive ownership is tested
 between standalone tabs, not between an iframe and a tab. Separate suites cover
 local synthetic streaming, selected PDF bytes, Wasm/Stop/timeout and inert
 portable backup import. Optional permissions are granted through isolated
-browser test privileges, not native permission dialogs. CI currently validates
-the Firefox package only; real Firefox tests require an installed browser/driver.
+browser test privileges, not native permission dialogs. CI's `fixtures` job
+validates the Firefox package and its `firefox` job installs a real Firefox and
+geckodriver to run these suites.
 
 ## A keyless local check
 

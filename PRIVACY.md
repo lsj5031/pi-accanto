@@ -110,10 +110,11 @@ or reloading the page destroys that runtime; use **Open in a tab** for longer wo
   already sent to providers, and is not forensic erasure of browser/OS backups.
   Imported files are not uploaded to a separate file-hosting or OCR service.
 - Revoke host permissions from Chrome's extension details/site-access settings.
-  In Firefox use its extension permissions settings. **Remove all-site access**
-  removes broad grants; choose **Restore service access** separately to approve
-  only configured model/search services in a fresh user gesture. Individual
-  website grants may need approval again.
+  **Remove all-site access** returns to narrower service/site grants and can ask
+  for confirmation to keep model/search services working. In Firefox use its
+  extension permissions settings: **Remove all-site access** drops broad grants,
+  and **Restore service access** approves only configured model/search services
+  in a fresh user gesture. Individual website grants may need approval again.
 - **Hide on this site** removes the companion from that origin without revoking
   its Chrome host grant or erasing history. Restore hidden companions in Settings.
 - Use **Forget key** for the selected optional search provider, or restart the

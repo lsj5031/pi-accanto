@@ -589,7 +589,7 @@ async function inTarget(func, args = []) {
   if (!ownsConversation) throw new Error('Conversation moved while reading.');
   if (func === pageIdentity) return { ...identity.result, documentId: identity.documentId };
   const results = await chrome.scripting.executeScript({ target: { tabId: attachment.id, documentIds: [identity.documentId] }, func, args: [attachment.origin, attachment.url, ...args] })
-    .catch(() => { throw new Error('The attached document changed while reading or website access was removed. Choose Use this page to attach it again.'); });
+    .catch(error => { throw new Error(`The attached document changed while reading or website access was removed. Choose Use this page to attach it again. (${error.message})`); });
   signal?.throwIfAborted();
   if (!ownsConversation) throw new Error('Conversation moved while reading.');
   return injectedDocument(results, identity.documentId).result;
@@ -712,6 +712,12 @@ async function start() {
   $('connect-model').disabled = false;
   $('open-settings').addEventListener('click', openSettings);
   $('open-settings').hidden = $('minimize').hidden = $('enlarge').hidden = !embedded;
+  if (firefox) {
+    // Chrome-facing copy stays literal in the markup so Chrome is unchanged.
+    document.querySelector('#site-access .context-hint').textContent = 'Allow page access on this site. Firefox remembers your choice; revoke it in extension settings.';
+    document.querySelector('#sources .source-note').textContent = 'Snippets aren’t full pages. Accanto can read these results using your Firefox website permissions.';
+    $('customize-shortcuts').childNodes[0].textContent = 'Customize shortcuts ';
+  }
   if (!embedded) {
     const summary = $('history-menu').querySelector('summary');
     summary.ariaLabel = summary.title = 'Chats';
@@ -905,14 +911,27 @@ async function start() {
   });
   let allSitesAllowed = false;
   let accessPending = false;
-  let reconnectServices;
+  // Firefox needs a second, fresh click to restore service grants, so the pending
+  // set has to outlive this page load rather than a local variable.
+  let reconnectServices = (await chrome.storage.session.get('reconnectServices')).reconnectServices;
+  const setReconnect = async (origins) => {
+    reconnectServices = origins;
+    if (origins) await chrome.storage.session.set({ reconnectServices: origins });
+    else await chrome.storage.session.remove('reconnectServices');
+  };
   const showAccess = async (updateStatus = !accessPending) => {
     allSitesAllowed = await chrome.permissions.contains({ origins: allSiteOrigins });
+    // A grant made anywhere else (browser UI, Allow model access, another panel)
+    // satisfies the pending reconnect without the dedicated click.
+    if (reconnectServices && (allSitesAllowed || await chrome.permissions.contains({ origins: reconnectServices }))) await setReconnect(undefined);
     $('all-sites').textContent = reconnectServices ? 'Restore service access' : allSitesAllowed ? 'Remove all-site access' : 'Allow all websites';
+    $('all-sites-help').textContent = reconnectServices
+      ? 'Broad access was removed. Restoring reconnects only your configured model and search services, not every website.'
+      : 'Allow sites individually, or approve access to all HTTP(S) websites once. Only the attached page is read.';
     if (updateStatus && !accessPending) {
       $('access-status').textContent = allSitesAllowed
         ? 'All websites allowed. Removing this may require allowing individual sites again.'
-        : 'Site-by-site access. Your browser remembers each site you allow.';
+        : `Site-by-site access. ${firefox ? 'Firefox' : 'Chrome'} remembers each site you allow.`;
     }
   };
   await showAccess();
@@ -920,22 +939,24 @@ async function start() {
     if (accessPending) return;
     accessPending = true;
     $('all-sites').disabled = true;
-    $('access-status').textContent = allSitesAllowed
-      ? 'Removing all-site access…'
-      : 'Confirm website access in your browser’s permission dialog.';
+    $('access-status').textContent = reconnectServices
+      ? `Confirm model and search service access in ${firefox ? 'your browser' : 'Chrome'}’s permission dialog.`
+      : allSitesAllowed
+        ? 'Removing all-site access…'
+        : `Confirm website access in ${firefox ? 'your browser' : 'Chrome'}’s permission dialog.`;
     try {
       // Keep the permission request in the original click's user gesture.
       if (reconnectServices) {
         // Firefox: request again from a fresh click after the removal settled.
         if (!await chrome.permissions.request({ origins: reconnectServices })) throw new Error('Service access declined. Choose Restore service access to try again.');
-        reconnectServices = undefined;
+        await setReconnect(undefined);
       } else if (allSitesAllowed) {
         const services = [...chrome.runtime.getManifest().host_permissions.filter(origin => /^https?:/.test(origin)), ...(endpoint ? [hostPermission(endpoint)] : []), searchOrigins[savedProvider()] || searchOrigins.exa];
         if (firefox) {
           await chrome.permissions.remove({ origins: allSiteOrigins });
           // Removing broad access can remove covered service grants too. A
           // second click keeps Firefox's permission request in a user gesture.
-          reconnectServices = [...new Set(services)];
+          await setReconnect([...new Set(services)]);
           await showAccess(false);
           await showAttachment();
           $('access-status').textContent = 'Website access removed. Choose Restore service access to reconnect only your model and search services.';

@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 import test from 'node:test';
 import { injectedDocument } from './document-identity.js';
 import { hostPermission } from './host-permission.js';
+import { extract } from './test/zip.mjs';
 
 const root = import.meta.dirname;
 test('Firefox host patterns omit ports while transport/Chrome keep their origin', () => {
@@ -39,7 +40,7 @@ test('browser builds preserve Chrome identity and Firefox security/assets at ZIP
   for (const key of ['permissions', 'host_permissions', 'optional_host_permissions', 'content_security_policy', 'web_accessible_resources']) assert.deepEqual(firefox[key], chrome[key]);
   const scratch = await mkdtemp(resolve(tmpdir(), 'accanto-target-'));
   try {
-    execFileSync('unzip', ['-q', resolve(root, `artifacts/pi-accanto-${source.version}-firefox.zip`), '-d', scratch]);
+    extract(resolve(root, `artifacts/pi-accanto-${source.version}-firefox.zip`), scratch);
     assert.deepEqual(JSON.parse(await readFile(resolve(scratch, 'manifest.json'), 'utf8')), firefox);
     for (const file of ['quickjs.wasm', 'PDFJS-LICENSE', 'pdf.worker.mjs', 'wasm/jbig2_nowasm_fallback.js', 'wasm/openjpeg_nowasm_fallback.js', 'wasm/LICENSE_JBIG2', 'wasm/LICENSE_OPENJPEG', 'third-party/index.json', 'LICENSE', 'THIRD_PARTY_NOTICES.md']) {
       assert.deepEqual(await readFile(resolve(scratch, file)), await readFile(resolve(root, 'dist-firefox', file)));

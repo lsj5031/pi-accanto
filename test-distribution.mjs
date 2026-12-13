@@ -5,6 +5,7 @@ import { access, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/pro
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import test from 'node:test';
+import { extract } from './test/zip.mjs';
 
 const root = import.meta.dirname;
 test('manifest public key pins the documented extension identity', async () => {
@@ -17,14 +18,6 @@ test('manifest public key pins the documented extension identity', async () => {
 });
 
 const required = ['panel.js', 'panel.html', 'companion.html', 'companion-bridge.js', 'companion-host.js', 'background.js', 'codemode-worker.js', 'page-extract.js', 'quickjs.wasm', 'basecoat.css', 'panel.css', 'pdf.worker.mjs', 'third-party/index.json', 'LICENSE', 'THIRD_PARTY_NOTICES.md'];
-const extract = (archive, destination) => {
-  if (process.platform === 'win32') {
-    execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
-      'Expand-Archive -LiteralPath $env:ACCANTO_ARCHIVE -DestinationPath $env:ACCANTO_EXTRACT'], {
-      env: { ...process.env, ACCANTO_ARCHIVE: archive, ACCANTO_EXTRACT: destination },
-    });
-  } else execFileSync('unzip', ['-q', archive, '-d', destination]);
-};
 
 test('source install opens build instructions instead of unbundled agent code', async () => {
   const manifest = JSON.parse(await readFile(resolve(root, 'manifest.json'), 'utf8'));

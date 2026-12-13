@@ -156,8 +156,9 @@ actual permission removal, exact document targeting and unauthorized broker/
 fallback actions. Feature/PDF suites retain real Wasm, cancellation, attachment,
 portable backup and local transport coverage. These are not embedded-chat tests.
 Optional grants use isolated browser test privileges; native dialog acceptance,
-toolbar/OS shortcut delivery and ESR remain unqualified. CI currently builds
-and validates the unsigned Firefox ZIP but does not run Firefox browser tests.
+toolbar/OS shortcut delivery and ESR remain unqualified. CI builds and
+validates the unsigned Firefox ZIP in the `fixtures` job and runs the Firefox
+browser suites in the `firefox` job.
 
 `npm run test:research:live` adds real provider requests and live-model scenarios.
 Provide `ACCANTO_MODEL_ENDPOINT` (OpenAI-compatible base URL),

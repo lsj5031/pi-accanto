@@ -54,3 +54,39 @@ jobs:
           name: fixture-failure-evidence
           path: test-results/
           retention-days: 7
+
+  # The unit suites only prove the Firefox branches exist. This job runs the same
+  # packages in a real Firefox, which is where the gesture, document-identity and
+  # iframe-isolation behaviour actually gets exercised.
+  firefox:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Install Firefox
+        id: browser
+        uses: browser-actions/setup-firefox@v1
+      - name: Install geckodriver
+        id: driver
+        uses: browser-actions/setup-geckodriver@latest
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - run: npm run package:firefox
+      - name: Qualify the packaged build in Firefox
+        env:
+          ACCANTO_FIREFOX_BINARY: ${{ steps.browser.outputs.firefox-path }}
+          ACCANTO_GECKODRIVER: ${{ steps.driver.outputs.geckodriver-path }}
+          ACCANTO_ARTIFACT_DIR: ${{ runner.temp }}/firefox-evidence
+        run: npm run test:firefox
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: firefox-failure-evidence
+          path: ${{ runner.temp }}/firefox-evidence
+          retention-days: 7
