@@ -18,12 +18,23 @@ export async function backgroundWorker(context) {
     return url.protocol === 'chrome-extension:' && url.pathname === path;
   };
   try {
-    const worker = context.serviceWorkers().find(matches)
+    let worker = context.serviceWorkers().find(matches)
       ?? await context.waitForEvent('serviceworker', { predicate: matches, timeout: 10000 });
     const { promise: deadline, reject } = Promise.withResolvers();
     const timer = setTimeout(() => reject(new Error(`Extension runtime unavailable in ${worker.url()} after 5s`)), 5000);
+    // A worker can stop or reload between the find and the probe, and Playwright
+    // then throws from evaluate instead of answering false. Follow the live
+    // worker and keep asking until the deadline, so a restart is not a failure.
+    const ready = async current => {
+      try {
+        return await current.evaluate(() => !!globalThis.chrome?.runtime?.id);
+      } catch {
+        return false;
+      }
+    };
     try {
-      while (!await Promise.race([deadline, worker.evaluate(() => !!globalThis.chrome?.runtime?.id)])) {
+      while (!await Promise.race([deadline, ready(worker)])) {
+        worker = context.serviceWorkers().find(matches) ?? worker;
         await Promise.race([deadline, delay(25)]);
       }
       return worker;
