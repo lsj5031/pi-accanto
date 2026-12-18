@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pi Accanto — a little help, right beside what you're reading</title>
+  <meta name="description" content="Pi Accanto is a Chrome and Firefox browser extension that opens beside the page. Ask about a page, read PDFs, check a calculation in Code Mode and search the web with your own AI model.">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f7f5ef">
+  <link rel="icon" href="assets/icon.png" type="image/png">
+  <link rel="apple-touch-icon" href="assets/icon.png">
+  <meta property="og:title" content="Pi Accanto — a little help, right beside what you're reading">
+  <meta property="og:description" content="A browser companion for pages, PDFs and web research. Use your own AI model. Chrome and Firefox extension.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://lsj5031.github.io/pi-accanto/">
+  <meta property="og:image" content="https://lsj5031.github.io/pi-accanto/assets/video/pi-accanto-promo-poster.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#top" aria-label="Pi Accanto home">
+        <img src="assets/icon.png" alt="" width="34" height="34" aria-hidden="true">
+        <span>Pi Accanto</span>
+      </a>
+      <nav aria-label="Main">
+        <a href="#video">Video</a>
+        <a href="#features">Features</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="#install">Install</a>
+        <a href="#privacy">Privacy</a>
+        <a href="https://github.com/lsj5031/pi-accanto">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="wrap hero-inner">
+        <img class="hero-icon" src="assets/icon.png" alt="The Pi Accanto companion icon: two eyes on a green rounded face" width="88" height="88">
+        <p class="hero-eyebrow">Browser companion · Chrome and Firefox</p>
+        <h1>A little help, right beside what you're reading.</h1>
+        <p class="lede">Ask about a page, make sense of a PDF, check a total or research a question. Accanto opens beside the page you are on. You bring your own AI model and key. There is no Pi account and no Pi server.</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="https://github.com/lsj5031/pi-accanto/releases/latest">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+            Download latest release <span class="btn-meta">v0.6.0 · extension ZIP</span>
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/lsj5031/pi-accanto">View on GitHub</a>
+        </div>
+        <p class="hero-note">Free and open source (MIT) · Chrome verified · Firefox experimental · No Chrome Web Store listing yet</p>
+
+        <figure class="hero-shot">
+          <img src="assets/screenshots/companion-answer.webp" width="1120" height="758" alt="A sample booking page with the Accanto companion open beside it, showing the total and cancellation deadline." fetchpriority="high">
+          <figcaption>Ask in the small companion on the page. Accanto reads the page you are looking at.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section" id="video">
+      <div class="wrap">
+        <p class="kicker">Promo video</p>
+        <h2>See it in action</h2>
+        <p class="section-intro">A 25-second silent tour of the real extension with a live model: open the companion, ask about a booking, check the total in Code Mode, and search the web with your approval to read a source.</p>
+        <div class="video-frame">
+          <video controls preload="none" playsinline poster="assets/video/pi-accanto-promo-poster.png" width="1920" height="1080">
+            <source src="assets/video/pi-accanto-promo.mp4" type="video/mp4">
+            <source src="assets/video/pi-accanto-promo.webm" type="video/webm">
+            Your browser cannot play this video. <a href="assets/video/pi-accanto-promo.mp4">Download the MP4</a>.
+          </video>
+        </div>
+        <p class="video-note">No audio. The booking is fictional and waiting times are shortened. <a href="assets/video/pi-accanto-promo.mp4">Open the MP4</a>.</p>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="features">
+      <div class="wrap">
+        <p class="kicker">What it does</p>
+        <h2>Good at the things you do on a page</h2>
+        <p class="section-intro">Accanto reads the page you choose and works with the model and search service you pick. You stay in control of what it can read and change.</p>
+        <div class="feature-grid">
+          <article class="feature">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8"/><path d="M8 12h8"/><path d="M8 16h5"/></svg>
+            </span>
+            <h3>Ask about this page</h3>
+            <p>Each question gets a fresh excerpt of the attached page, so you do not have to copy text or repeat "this page". Accanto can read later sections when the first excerpt is not enough.</p>
+          </article>
+          <article class="feature">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h4"/></svg>
+            </span>
+            <h3>PDFs and files</h3>
+            <p>Attach up to 10 PDFs, images or text files, or pick another open tab. PDFs keep page numbers. Scans and diagrams can use a vision-capable model. Files stay with the chat across reloads.</p>
+          </article>
+          <article class="feature">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M8 11h6"/><path d="M11 8v6"/></svg>
+            </span>
+            <h3>Web research</h3>
+            <p>Search with Exa's shared service, or your own TinyFish or Brave key. Accanto can read the full text of results it found for the current task. Shared limits sometimes make the default service unavailable.</p>
+          </article>
+          <article class="feature">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/><path d="m13.5 6-3 12"/></svg>
+            </span>
+            <h3>Code Mode for totals</h3>
+            <p>For totals, comparisons and multi-step reading, the model runs a short JavaScript program in a local QuickJS sandbox. The sandbox has no direct page, network, file or key access. Open Code Mode to see the script and output.</p>
+          </article>
+          <article class="feature">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h9"/><path d="M17 15v6"/><path d="M14 18h6"/></svg>
+            </span>
+            <h3>A chat for each tab</h3>
+            <p>Each website tab keeps its own conversation and can work at the same time. Saved chats stay on this device. Open a chat in a tab when it needs to survive navigation.</p>
+          </article>
+          <article class="feature">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6Z"/><path d="m9 12 2 2 4-4"/></svg>
+            </span>
+            <h3>You stay in control</h3>
+            <p>Accanto can read, search, calculate and replace an ordinary text field after you ask. A replacement waits in the field for your review. It has no submit, send, pay, click or navigation tool.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="screenshots">
+      <div class="wrap">
+        <p class="kicker">Screenshots</p>
+        <h2>Real screens from the extension</h2>
+        <p class="section-intro">These pictures come from the extension on fixed demo pages. The booking and invoices are fictional samples.</p>
+        <div class="shot-grid">
+          <figure class="shot">
+            <img src="assets/screenshots/companion-first-use.webp" width="1120" height="758" loading="lazy" alt="The Accanto companion on a sample booking page, inviting the user to connect a model.">
+            <figcaption><strong>First run.</strong> The companion asks you to connect a model before the first question.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/screenshots/companion-composer.webp" width="1120" height="758" loading="lazy" alt="The companion open on an invoice page with a draft question in the message box.">
+            <figcaption><strong>Ask about the page.</strong> The page chip shows which page will be sent, and the draft stays with the chat.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/screenshots/model-setup.webp" width="1280" height="758" loading="lazy" alt="The model connection settings showing the model API, base URL, model ID and API key fields.">
+            <figcaption><strong>Connect your model.</strong> Pick a provider format, enter the model ID and key, and allow website access.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/screenshots/companion-history.webp" width="1120" height="758" loading="lazy" alt="The chats menu open beside a chat, with the current chat marked and an Open in a tab action.">
+            <figcaption><strong>Your chats.</strong> Switch chats, start a new one, or open the current chat in a tab.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/screenshots/conversation-read.webp" width="1280" height="758" loading="lazy" alt="A chat in a tab showing Code Mode tool calls and a worked total of 90.75 NZD from an invoice page.">
+            <figcaption><strong>Code Mode.</strong> Expand the activity to see each reading step and the working.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/screenshots/search-settings.webp" width="480" height="333" loading="lazy" alt="The search settings panel with TinyFish selected and an empty API key field.">
+            <figcaption><strong>Web search.</strong> Use the default Exa service, or add a TinyFish or Brave search key.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="install">
+      <div class="wrap install-layout">
+        <div class="install-copy">
+          <p class="kicker">Install and first run</p>
+          <h2>Load the extension. Connect a model. Ask.</h2>
+          <p class="section-intro">You need Chrome (tested) or Firefox 153 or later (experimental), plus an API key from OpenAI, Anthropic, Google Gemini or an OpenAI-compatible server. Your provider may charge for use. A chat subscription usually does not include an API key.</p>
+          <ol class="steps">
+            <li><strong>Download the release ZIP.</strong> Get <code>pi-accanto-VERSION.zip</code> and <code>SHA256SUMS</code> from the <a href="https://github.com/lsj5031/pi-accanto/releases/latest">latest release</a>, or run the installer script from the <a href="https://github.com/lsj5031/pi-accanto/tree/main/scripts">scripts folder</a>.</li>
+            <li><strong>Check and extract.</strong> Compare the ZIP's SHA-256 hash with <code>SHA256SUMS</code>, then extract the ZIP into a permanent folder.</li>
+            <li><strong>Load it in Chrome.</strong> Open <code>chrome://extensions</code>, turn on <strong>Developer mode</strong>, choose <strong>Load unpacked</strong> and pick the folder with <code>manifest.json</code>. In Edge, use <code>edge://extensions</code> (not verified).</li>
+            <li><strong>Connect your model.</strong> Open a webpage, click the companion and choose <strong>Connect model</strong>. Pick the provider format, enter the model ID and key, then press <strong>Connect</strong>.</li>
+            <li><strong>Ask about the page.</strong> Click <strong>Allow this site</strong> if offered, accept Chrome's prompt, and type your question. Press <strong>Alt + Shift + Q</strong> to open Accanto from the keyboard.</li>
+          </ol>
+          <div class="note">
+            <h3>Good to know</h3>
+            <p>There is no Chrome Web Store or Edge Add-ons listing yet. For Firefox, download the unsigned <code>.xpi</code> from the release and load it from <code>about:addons</code> (Developer Edition or Nightly) or <code>about:debugging</code> (temporary). Nothing checks for updates in the background: re-run the installer or load the new ZIP into the same folder to update.</p>
+          </div>
+          <p class="install-links">
+            <a class="text-link" href="https://github.com/lsj5031/pi-accanto/blob/main/README.md">Full install guide and help in the README →</a>
+            <a class="text-link" href="https://github.com/lsj5031/pi-accanto/issues">Report a problem or ask a question →</a>
+          </p>
+        </div>
+        <aside class="install-card" aria-label="Download">
+          <img src="assets/icon.png" alt="" width="96" height="96" aria-hidden="true">
+          <h3>Pi Accanto v0.6.0</h3>
+          <p>Chrome ZIP · Firefox XPI (experimental)<br>MIT license · No account</p>
+          <a class="btn btn-primary" href="https://github.com/lsj5031/pi-accanto/releases/latest">Download latest release</a>
+          <a class="btn btn-ghost" href="https://github.com/lsj5031/pi-accanto/blob/main/CHANGELOG.md">Release notes</a>
+        </aside>
+      </div>
+    </section>
+
+    <section class="section" id="privacy">
+      <div class="wrap">
+        <p class="kicker">Privacy and permissions</p>
+        <h2>Your model gets the page. Nobody else does.</h2>
+        <p class="section-intro">Pi Accanto has no backend, no account and no analytics exporter. There is no Pi server in the middle.</p>
+        <div class="privacy-grid">
+          <article class="priv">
+            <h3>What leaves your browser</h3>
+            <ul>
+              <li>Your chosen AI model receives your messages, relevant chat history and a fresh excerpt of the attached page or files it reads.</li>
+              <li>Search queries go to your search provider: Exa by default, or TinyFish or Brave if you pick them.</li>
+              <li>Reading a search result contacts that website directly, without cookies and without following redirects.</li>
+            </ul>
+          </article>
+          <article class="priv">
+            <h3>What stays on this device</h3>
+            <ul>
+              <li>Chats, attached source files, settings and remembered API keys live in your browser profile. They are not encrypted.</li>
+              <li>Backups and exports are local, unencrypted JSON files. They never include saved API keys.</li>
+              <li>Code Mode runs locally in a sandbox with no page, network, file or key access.</li>
+            </ul>
+          </article>
+          <article class="priv">
+            <h3>Permissions in plain words</h3>
+            <ul>
+              <li><code>tabs</code>, <code>activeTab</code>, <code>scripting</code>: show the companion and read only the page or tab you attach.</li>
+              <li><code>storage</code>: save chats and settings on this device.</li>
+              <li>Optional site access: allow sites one by one or all at once. Revoke it any time in Chrome, or use <strong>Delete all local data</strong> in Settings.</li>
+              <li><code>https://mcp.exa.ai/*</code>: the default shared web search service.</li>
+            </ul>
+          </article>
+        </div>
+        <p class="privacy-link"><a class="text-link" href="https://github.com/lsj5031/pi-accanto/blob/main/PRIVACY.md">Read the full data and privacy notes →</a></p>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="limits">
+      <div class="wrap">
+        <p class="kicker">Known limits</p>
+        <h2>What it does not do yet</h2>
+        <div class="limits-grid">
+          <div class="limit"><strong>Early release.</strong> Chrome is tested. Edge is not verified. Firefox support is experimental, and unattended use with all views closed is not verified.</div>
+          <div class="limit"><strong>Results depend on your model.</strong> Model quality, context limits and provider quotas vary. Long documents have reading limits, and unknown custom models default to text-only.</div>
+          <div class="limit"><strong>Scans need a vision model.</strong> Scanned PDFs and diagrams are not OCR. Password fields are excluded, and login walls or site rules can block a source read.</div>
+          <div class="limit"><strong>Some pages cannot be read.</strong> Chrome's own pages are blocked. Local PDFs need <strong>Allow access to file URLs</strong> in Chrome. The New Tab page starts a chat with no page attached.</div>
+          <div class="limit"><strong>Reloading ends a reply.</strong> Saved history returns, but an interrupted reply does not resume. Use <strong>Open in a tab</strong> for work that must survive navigation.</div>
+          <div class="limit"><strong>Shared search has limits.</strong> The default Exa service can be rate-limited. Add your own search key or use <strong>Open search in browser</strong>.</div>
+        </div>
+        <p class="privacy-link"><a class="text-link" href="https://github.com/lsj5031/pi-accanto/issues/1">See the open roadmap issue →</a></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div class="footer-brand">
+        <img src="assets/icon.png" alt="" width="30" height="30" aria-hidden="true">
+        <span>Pi Accanto</span>
+      </div>
+      <p>Free and open source under the MIT license. Your chosen model and search services are separate recipients with their own policies.</p>
+      <nav aria-label="Footer">
+        <a href="https://github.com/lsj5031/pi-accanto">GitHub</a>
+        <a href="https://github.com/lsj5031/pi-accanto/blob/main/README.md">README</a>
+        <a href="https://github.com/lsj5031/pi-accanto/releases/latest">Release v0.6.0</a>
+        <a href="https://github.com/lsj5031/pi-accanto/issues">Issues</a>
+        <a href="https://github.com/lsj5031/pi-accanto/blob/main/LICENSE">License</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>
